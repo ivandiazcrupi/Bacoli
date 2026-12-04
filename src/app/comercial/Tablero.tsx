@@ -42,6 +42,9 @@ const textoPidio = (f: FilaCliente) => [f.paq ? `${num(f.paq)} ${f.paq === 1 ? "
 const estadoContacto = (f: FilaCliente) => (f.wa ? "Con WhatsApp" : f.telefono ? "Teléfono no válido" : "Sin teléfono");
 const entradaFiltro = "h-7 w-full min-w-0 rounded border border-stone-300 bg-white px-1.5 text-center text-[12px] font-normal normal-case tracking-normal text-stone-800 placeholder:text-stone-300 focus:border-verde-700 focus:outline-none";
 
+// Cuadrado aparte "no pidieron esta semana": APAGADO por pedido del dueño ("luego lo activamos de nuevo"). Poner true para volver a verlo.
+const MOSTRAR_SIN_PEDIDO_SEMANA = false;
+
 type Col = "nombre" | "ultimo" | "entrega" | "sinEntrega" | "pidio" | "montoUltimo";
 
 // Tarjetas minimalistas: blancas, con el número en color (verde = pidieron, rojo = hay clientes sin pedir). La elegida se pinta en gris oscuro.
@@ -99,7 +102,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
 
   // "Clientes que no pidieron esta semana": va aparte de los grupos de abajo; al prenderlo, tarjetas y tabla trabajan solo con esos.
   const sinPedirSemana = useMemo(() => base.filter((f) => !f.pidioSemana).length, [base]);
-  const baseVista = useMemo(() => (sinSemana ? base.filter((f) => !f.pidioSemana) : base), [base, sinSemana]);
+  const baseVista = useMemo(() => (MOSTRAR_SIN_PEDIDO_SEMANA && sinSemana ? base.filter((f) => !f.pidioSemana) : base), [base, sinSemana]);
 
   const resumen = useMemo(() => {
     const r = { activos: baseVista.length, curso: 0, d7: 0, s7: 0, s15: 0, s21: 0, s30: 0, s45: 0, inactivos: 0 };
@@ -134,7 +137,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
   return (
     <div className="space-y-4">
       {/* Aparte de los grupos: los que todavía no pidieron esta semana (martes a lunes) */}
-      <section aria-label="Clientes que no pidieron esta semana" className="flex items-stretch">
+      {MOSTRAR_SIN_PEDIDO_SEMANA && <section aria-label="Clientes que no pidieron esta semana" className="flex items-stretch">
         <div className="relative w-full sm:w-72">
           <button type="button" onClick={() => setSinSemana(!sinSemana)} aria-pressed={sinSemana} title="Clientes que todavía no tienen ningún pedido para esta semana (martes a lunes): ni con entrega en la semana ni cargado desde el martes. Tocá para ver solo esos."
             className={`flex h-[92px] w-full flex-col items-center justify-between rounded-lg border-2 border-dashed px-6 pb-2 pt-2 text-center transition ${sinSemana ? "border-stone-800 bg-stone-800" : "border-stone-400 bg-white hover:border-stone-700"}`}>
@@ -143,7 +146,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
           </button>
           {sinSemana && <button type="button" onClick={() => setSinSemana(false)} aria-label="Salir de este filtro" title="Salir de este filtro" className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded text-[15px] font-bold leading-none text-stone-300 hover:bg-stone-600 hover:text-white">✕</button>}
         </div>
-      </section>
+      </section> }
 
       {/* Tarjetas: cada una filtra la tabla de abajo (la pantalla no se mueve) */}
       <section aria-label="Resumen" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-9">
