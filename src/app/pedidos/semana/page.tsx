@@ -41,7 +41,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
     const sas = salidas.filter((sa) => fs.includes(deFecha(sa.fecha)) && pedidos.some((p) => p.salidaId === sa.id));
     const u = unidadesCosto(pedidos.filter((p) => p.salidaId && p.fechaEntrega && fs.includes(deFecha(p.fechaEntrega))));
     const costo = sas.reduce((t, sa) => t + Number(sa.costoLogistica ?? 0), 0);
-    return { costo, porUnidad: sas.length > 0 && u > 0 && sas.every((sa) => sa.costoLogistica !== null) ? costo / u : null };
+    return { costo, completo: sas.length > 0 && sas.every((sa) => sa.costoLogistica !== null), porUnidad: sas.length > 0 && u > 0 && sas.every((sa) => sa.costoLogistica !== null) ? costo / u : null };
   };
   const cerradosSet = new Set(cerrados.map((d) => deFecha(d.fecha)));
   const fechas = diasDeSemana(inicio); // MAR a SÁB y LUN: el domingo no se reparte
@@ -58,7 +58,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
   };
 
   const costoSemana = costoDe(fechas);
-  const COLUMNAS = "lg:grid-cols-[12rem_1fr_1fr_1fr_1fr_1fr_1fr_1fr_7rem]";
+  const COLUMNAS = "lg:grid-cols-[12rem_1fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_7rem]";
 
   return (
     <>
@@ -75,7 +75,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
 
         <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm">
           <div className={`hidden gap-x-4 px-5 py-3 text-center lg:grid ${cabeceraTabla} ${COLUMNAS}`}>
-            <span>Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span>Facturación</span><span>Costo logístico</span><span>Entregas</span><span>Vehículos</span><span />
+            <span>Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span>Facturación</span><span>Costo logístico</span><span>Costo total</span><span>Entregas</span><span>Vehículos</span><span />
           </div>
           {fechas.map((f) => {
             const delDia = pedidos.filter((p) => p.fechaEntrega && deFecha(p.fechaEntrega) === f);
@@ -84,7 +84,8 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
             const unidades = delDia.reduce((s, p) => s + totalUnidades(unidadesPorSabor(p.items)), 0);
             const monto = delDia.reduce((s, p) => s + importeVigente(p.items, Number(p.ivaPct), p.estado === "ENTREGADO" ? "ENTREGADO" : "PENDIENTE", p.webTotal), 0);
             const entregados = delDia.filter((p) => p.estado === "ENTREGADO").length;
-            const costoD = costoDe([f]).porUnidad;
+            const costoDia = costoDe([f]);
+            const costoD = costoDia.porUnidad;
             const esHoy = f === hoy();
             const vacio = delDia.length === 0;
             return (
@@ -99,6 +100,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Unidades: </span>{unidades}</span>
                 <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{vacio ? "—" : formatoPesos(monto)}</span>
                 <span className={`font-semibold tabular-nums ${costoD === null ? "text-stone-400" : costoD > tope ? "text-rojo-700" : "text-verde-700"}`}><span className="text-xs font-normal text-stone-500 lg:hidden">Costo logístico: </span>{costoD === null ? "—" : <>{formatoPesos(costoD)}<span className="ml-1 text-[11px] font-normal text-stone-500">/ un.</span></>}</span>
+                <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Costo total: </span>{costoDia.completo ? formatoPesos(costoDia.costo) : "—"}</span>
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Entregas: </span>{vacio ? "—" : `${entregados} de ${delDia.length}`}</span>
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Vehículos: </span>{vehiculos}</span>
                 <span className="flex items-center justify-center gap-1.5 text-sm font-semibold text-verde-800">
@@ -116,6 +118,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
             <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Unidades: </span>{esperando.unidades}</span>
             <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{esperando.pedidos === 0 ? "—" : formatoPesos(esperando.monto)}</span>
             <span className="text-stone-300">—</span>
+            <span className="text-stone-300">—</span>
             <span className="text-sm font-semibold text-[#8a6a05]">Falta ubicar</span>
             <span className="text-stone-400">—</span>
             <span className="flex items-center justify-center text-sm font-semibold text-verde-800">Abrir ›</span>
@@ -129,12 +132,13 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Unidades: </span>{total.unidades}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{total.pedidos === 0 ? "—" : formatoPesos(total.monto)}</span>
                 <span className={`font-bold tabular-nums ${costoSemana.porUnidad === null ? "text-stone-400" : costoSemana.porUnidad > tope ? "text-rojo-700" : "text-verde-700"}`}><span className="text-xs font-normal text-stone-500 lg:hidden">Costo logístico: </span>{costoSemana.porUnidad === null ? "—" : <>{formatoPesos(costoSemana.porUnidad)}<span className="ml-1 text-[11px] font-normal text-stone-500">/ un.</span></>}</span>
+                <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Costo total: </span>{costoSemana.completo ? formatoPesos(costoSemana.costo) : "—"}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Entregas: </span>{total.pedidos === 0 ? "—" : `${total.entregados} de ${total.pedidos}`}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Vehículos: </span>{total.vehiculos}</span>
                 <OcultarTotales />
               </>
             ) : (
-              <span className="lg:col-span-8"><DesbloquearTotales /></span>
+              <span className="lg:col-span-9"><DesbloquearTotales /></span>
             )}
           </div>
         </div>

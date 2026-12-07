@@ -664,3 +664,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Comercial → Clientes: cuadrado "no pidieron esta semana" APAGADO (pedido del dueño: "sacarlo; luego cualquier cosa lo activamos")
 - El cuadrado punteado ya no se ve ni filtra. **No se borró nada**: en `Tablero.tsx`, `MOSTRAR_SIN_PEDIDO_SEMANA = false`; con `true` vuelve todo como estaba (el dato `pidioSemana` se sigue calculando en `page.tsx`). Reemplaza lo dicho en "cuadrado aparte".
+
+## SEMANA: columna "Costo total" (pedido del dueño)
+- En `/pedidos/semana`, **a la derecha de COSTO LOGÍSTICO** hay una columna más, **COSTO TOTAL**: lo que cuestan en pesos las camionetas que salen ese día (suma del costo de cada vuelta con pedidos; ej. $ 500.000), y en la fila TOTAL SEMANA la suma de la semana. Muestra "—" si no hay camionetas o falta cargar el costo de alguna (para no mostrar un total incompleto). Vale para todas las semanas (mismo código).
