@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Cabecera } from "@/components/Cabecera";
 import { importeVigente } from "@/lib/cuenta";
 import { db } from "@/lib/db";
-import { esFechaValida, hoy, nombreDia, sumarDias } from "@/lib/fechas";
+import { aFecha, deFecha, esFechaValida, hoy, nombreDia, sumarDias } from "@/lib/fechas";
 import { bultosDe, focacciasPorTipo, totalUnidades, unidadesPorSabor } from "@/lib/ruta";
 import { exigirOficina } from "@/lib/session";
 import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
@@ -39,6 +39,21 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
     include: { items: true, cliente: { select: { id: true, nombre: true } }, punto: { select: { zona: { select: { nombre: true } } } } },
   });
 
+  // Costo de logística del mes: suma del costo de cada vuelta (camioneta) que salió con pedidos, por día (mismo criterio que Pedidos → Semana).
+  const salidasMes = await db.salida.findMany({
+    where: { fecha: { gte: aFecha(`${mes}-01`), lt: aFecha(`${mesSiguiente(mes)}-01`) }, pedidos: { some: { estado: { not: "CANCELADO" } } } },
+    select: { fecha: true, costoLogistica: true },
+  });
+  const costoPorDia = new Map<string, { costo: number; faltan: boolean }>();
+  for (const sa of salidasMes) {
+    const f = deFecha(sa.fecha), c = costoPorDia.get(f) ?? { costo: 0, faltan: false };
+    c.costo += Number(sa.costoLogistica ?? 0);
+    if (sa.costoLogistica === null) c.faltan = true;
+    costoPorDia.set(f, c);
+  }
+  const costoMes = [...costoPorDia.values()].reduce((t, c) => t + c.costo, 0);
+  const faltaCostoMes = [...costoPorDia.values()].some((c) => c.faltan);
+
   // Cada pedido entregado cuenta en el mes de su día de entrega.
   type P = { f: string; web: boolean; clienteId: string | null; cliente: string; zona: string; tipo: string; paq: number; neto: number; entregado: boolean; sabores: ReturnType<typeof unidadesPorSabor>; foc: number; focOliva: number; focCherry: number };
   const filas: P[] = pedidos.map((p) => {
@@ -69,13 +84,13 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
     const f = `${mes}-${String(i + 1).padStart(2, "0")}`;
     const d = delMes.filter((p) => p.f === f);
     const suma = (fn: (p: P) => number) => d.reduce((t, p) => t + fn(p), 0);
-    return { f, dia: i + 1, nombre: nombreDia(f), domingo: nombreDia(f) === "Domingo", pedidos: d.length, paq: suma((p) => p.paq), uni: suma(unidadesDe), tomate: suma((p) => p.sabores.tomate), cebolla: suma((p) => p.sabores.cebolla), pizzas: suma((p) => p.sabores.pizzas), foc: suma((p) => p.foc), neto: suma((p) => p.neto) };
+    return { f, dia: i + 1, nombre: nombreDia(f), domingo: nombreDia(f) === "Domingo", pedidos: d.length, paq: suma((p) => p.paq), uni: suma(unidadesDe), tomate: suma((p) => p.sabores.tomate), cebolla: suma((p) => p.sabores.cebolla), pizzas: suma((p) => p.sabores.pizzas), foc: suma((p) => p.foc), neto: suma((p) => p.neto), log: costoPorDia.get(f)?.costo ?? 0, logFalta: costoPorDia.get(f)?.faltan ?? false };
   });
   // La semana de BACOLI va de martes a lunes (como en Pedidos → Semana): el resumen cierra después de cada lunes. El domingo no se reparte, no tiene fila (si hubiera algo, suma en su semana).
   // Si el mes empieza o termina a mitad de semana, ese resumen suma solo los días del mes.
   type Dia = (typeof resumenDia)[number];
-  const CERO = { pedidos: 0, paq: 0, uni: 0, tomate: 0, cebolla: 0, pizzas: 0, foc: 0, neto: 0 };
-  const sumar = (a: typeof CERO, x: Dia) => ({ pedidos: a.pedidos + x.pedidos, paq: a.paq + x.paq, uni: a.uni + x.uni, tomate: a.tomate + x.tomate, cebolla: a.cebolla + x.cebolla, pizzas: a.pizzas + x.pizzas, foc: a.foc + x.foc, neto: a.neto + x.neto });
+  const CERO = { pedidos: 0, paq: 0, uni: 0, tomate: 0, cebolla: 0, pizzas: 0, foc: 0, neto: 0, log: 0 };
+  const sumar = (a: typeof CERO, x: Dia) => ({ pedidos: a.pedidos + x.pedidos, paq: a.paq + x.paq, uni: a.uni + x.uni, tomate: a.tomate + x.tomate, cebolla: a.cebolla + x.cebolla, pizzas: a.pizzas + x.pizzas, foc: a.foc + x.foc, neto: a.neto + x.neto, log: a.log + x.log });
   type FilaDia = { tipo: "dia"; x: Dia } | { tipo: "semana"; desde: number; hasta: number; t: typeof CERO };
   const filasDia: FilaDia[] = [];
   { let acc = CERO, desde = 0, hasta = 0;
@@ -91,8 +106,8 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
   // Proyección al cierre (solo el mes en curso): lo vendido hasta hoy + el promedio por día de venta × los días de reparto que faltan (lunes a sábado, hoy incluido si todavía no tiene entregas; sin descontar feriados).
   const diasQueFaltan = mes === actual ? resumenDia.filter((x) => !x.domingo && (x.f > hoy() || (x.f === hoy() && x.pedidos === 0))).length : 0;
   const hayProyeccion = mes === actual && diasDeVenta > 0 && diasQueFaltan > 0;
-  const totalDia = resumenDia.reduce((t, x) => ({ pedidos: t.pedidos + x.pedidos, paq: t.paq + x.paq, uni: t.uni + x.uni, tomate: t.tomate + x.tomate, cebolla: t.cebolla + x.cebolla, pizzas: t.pizzas + x.pizzas, foc: t.foc + x.foc, neto: t.neto + x.neto }), { pedidos: 0, paq: 0, uni: 0, tomate: 0, cebolla: 0, pizzas: 0, foc: 0, neto: 0 });
-  const COLS_DIA = "grid-cols-[minmax(0,1.5fr)_repeat(7,minmax(0,1fr))_minmax(0,1.5fr)]";
+  const totalDia = resumenDia.reduce((t, x) => ({ pedidos: t.pedidos + x.pedidos, paq: t.paq + x.paq, uni: t.uni + x.uni, tomate: t.tomate + x.tomate, cebolla: t.cebolla + x.cebolla, pizzas: t.pizzas + x.pizzas, foc: t.foc + x.foc, neto: t.neto + x.neto, log: t.log + x.log }), { pedidos: 0, paq: 0, uni: 0, tomate: 0, cebolla: 0, pizzas: 0, foc: 0, neto: 0, log: 0 });
+  const COLS_DIA = "grid-cols-[minmax(0,1.5fr)_repeat(7,minmax(0,1fr))_minmax(0,1.3fr)_minmax(0,1.5fr)]";
   const CELDAS = "[&>span]:px-2"; // aire parejo en cada celda (las líneas verticales separan las columnas)
 
   // Clientes (cada cliente junto, sumando todas sus sucursales)
@@ -151,11 +166,12 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
         />
 
         {/* Instrumentos: lo principal del mes de un vistazo */}
-        <section aria-label="Resumen del mes" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-stone-700 bg-stone-700 sm:grid-cols-3 lg:grid-cols-6">
+        <section aria-label="Resumen del mes" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-stone-700 bg-stone-700 sm:grid-cols-3 lg:grid-cols-7">
           {[
             { t: "Pedidos", v: String(total.pedidos), d: "entregados en el mes" },
             { t: "Paquetes", v: paq(total.paq), d: vPaq === null ? "mes anterior sin datos" : `${vPaq >= 0 ? "▲" : "▼"} ${Math.abs(vPaq)}% vs mes anterior`, c: vPaq === null ? "" : vPaq >= 0 ? "text-emerald-400" : "text-red-400" },
             { t: "Unidades vendidas", v: unidades.toLocaleString("es-AR"), d: vUni === null ? "pizzas + focaccias" : `${vUni >= 0 ? "▲" : "▼"} ${Math.abs(vUni)}% vs mes anterior`, c: vUni === null ? "" : vUni >= 0 ? "text-emerald-400" : "text-red-400" },
+            { t: "Logística", v: costoMes === 0 ? "—" : pesos(costoMes), d: faltaCostoMes ? "falta cargar algún costo" : "costo de las camionetas del mes" },
             { t: "Facturación", v: pesos(total.neto), d: vNeto === null ? "mes anterior sin datos" : `${vNeto >= 0 ? "▲" : "▼"} ${Math.abs(vNeto)}% vs mes anterior`, c: vNeto === null ? "" : vNeto >= 0 ? "text-emerald-400" : "text-red-400" },
             { t: "Clientes que pidieron", v: String(clientesQuePidieron), d: "mayoristas, sumando sucursales" },
             { t: "Ticket promedio", v: mayoristas.length ? pesos(mayoristas.reduce((t, p) => t + p.neto, 0) / mayoristas.length) : "—", d: "por pedido mayorista" },
@@ -172,9 +188,9 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
           <Panel titulo="Resumen por día" nota="solo pedidos entregados · cada semana (martes a lunes) cierra con su subtotal" className="lg:col-span-3">
             {total.pedidos === 0 ? <SinDatos /> : (
               <div className="overflow-x-auto">
-                <div className="min-w-[820px] overflow-hidden rounded-md border border-stone-300">
+                <div className="min-w-[920px] overflow-hidden rounded-md border border-stone-300">
                   <div className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-300 bg-crema-100 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-stone-600`}>
-                    <span className="!pl-3 text-left">Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span>Tomate</span><span>Cebolla</span><span>Pizzas</span><span>Focaccias</span><span>Facturación</span>
+                    <span className="!pl-3 text-left">Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span>Tomate</span><span>Cebolla</span><span>Pizzas</span><span>Focaccias</span><span>Logística</span><span>Facturación</span>
                   </div>
                   {filasDia.map((fila) => {
                     if (fila.tipo === "semana") {
@@ -184,6 +200,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
                         <div key={`sem-${fila.desde}`} className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-300 border-y-2 border-stone-300 bg-stone-100 py-2 text-center text-[13px] font-semibold tabular-nums text-stone-600`}>
                           <span className="!pl-3 text-left">Subtotal <span className="font-normal text-stone-500">· semana {fila.desde} al {fila.hasta}</span></span>
                           <span>{n(t.pedidos)}</span><span>{n(t.paq)}</span><span>{n(t.uni)}</span><span>{n(t.tomate)}</span><span>{n(t.cebolla)}</span><span>{n(t.pizzas)}</span><span>{n(t.foc)}</span>
+                          <span>{t.log === 0 ? <span className="text-stone-300">—</span> : pesos(t.log)}</span>
                           <span>{vacio ? <span className="text-stone-300">—</span> : pesos(t.neto)}</span>
                         </div>
                       );
@@ -195,6 +212,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
                       <div key={x.f} className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-200 border-b border-stone-200 py-2 text-center text-[13.5px] tabular-nums hover:bg-crema-50 ${x.f === hoy() ? "bg-crema-50" : ""}`}>
                         <span className="!pl-3 text-left font-semibold text-stone-800">{x.nombre.slice(0, 3)} {x.dia}</span>
                         <span>{num(x.pedidos)}</span><span>{num(x.paq)}</span><span>{num(x.uni)}</span><span>{num(x.tomate)}</span><span>{num(x.cebolla)}</span><span>{num(x.pizzas)}</span><span>{num(x.foc)}</span>
+                        <span>{x.log === 0 ? <span className="text-stone-300">—</span> : <>{pesos(x.log)}{x.logFalta && <span className="text-rojo-700" title="Falta cargar el costo de alguna camioneta"> *</span>}</>}</span>
                         <span className="font-bold text-stone-900">{vacio ? <span className="text-stone-300">—</span> : pesos(x.neto)}</span>
                       </div>
                     );
@@ -203,16 +221,16 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
                   <div className="bg-stone-900 text-white">
                     <div className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-700 py-3 text-center text-[14px] font-bold tabular-nums`}>
                       <span className="!pl-3 text-left text-[12px] uppercase tracking-[0.12em] text-stone-300">Total del mes</span>
-                      <span>{totalDia.pedidos}</span><span>{paq(totalDia.paq)}</span><span>{totalDia.uni.toLocaleString("es-AR")}</span><span>{totalDia.tomate.toLocaleString("es-AR")}</span><span>{totalDia.cebolla.toLocaleString("es-AR")}</span><span>{totalDia.pizzas.toLocaleString("es-AR")}</span><span>{totalDia.foc.toLocaleString("es-AR")}</span><span className="text-[15px]">{pesos(totalDia.neto)}</span>
+                      <span>{totalDia.pedidos}</span><span>{paq(totalDia.paq)}</span><span>{totalDia.uni.toLocaleString("es-AR")}</span><span>{totalDia.tomate.toLocaleString("es-AR")}</span><span>{totalDia.cebolla.toLocaleString("es-AR")}</span><span>{totalDia.pizzas.toLocaleString("es-AR")}</span><span>{totalDia.foc.toLocaleString("es-AR")}</span><span>{totalDia.log === 0 ? "—" : pesos(totalDia.log)}</span><span className="text-[15px]">{pesos(totalDia.neto)}</span>
                     </div>
                     <div className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-700 border-t border-stone-700 py-2.5 text-center text-[13.5px] font-semibold tabular-nums text-stone-300`}>
                       <span className="!pl-3 text-left text-[12px] font-bold uppercase tracking-[0.12em]">Promedio por día</span>
-                      {(() => { const d = diasDeVenta || 1; const m = (v: number, dec = 1) => (diasDeVenta === 0 ? "—" : (v / d).toLocaleString("es-AR", { maximumFractionDigits: dec })); return <><span>{m(totalDia.pedidos)}</span><span>{m(totalDia.paq)}</span><span>{m(totalDia.uni, 0)}</span><span>{m(totalDia.tomate, 0)}</span><span>{m(totalDia.cebolla, 0)}</span><span>{m(totalDia.pizzas, 0)}</span><span>{m(totalDia.foc, 0)}</span><span className="text-white">{diasDeVenta === 0 ? "—" : pesos(totalDia.neto / d)}</span></>; })()}
+                      {(() => { const d = diasDeVenta || 1; const m = (v: number, dec = 1) => (diasDeVenta === 0 ? "—" : (v / d).toLocaleString("es-AR", { maximumFractionDigits: dec })); return <><span>{m(totalDia.pedidos)}</span><span>{m(totalDia.paq)}</span><span>{m(totalDia.uni, 0)}</span><span>{m(totalDia.tomate, 0)}</span><span>{m(totalDia.cebolla, 0)}</span><span>{m(totalDia.pizzas, 0)}</span><span>{m(totalDia.foc, 0)}</span><span>{totalDia.log === 0 ? "—" : m(totalDia.log, 0).replace(/^/, "$ ")}</span><span className="text-white">{diasDeVenta === 0 ? "—" : pesos(totalDia.neto / d)}</span></>; })()}
                     </div>
                     {hayProyeccion && (
                       <div className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-700 border-t border-stone-600 bg-stone-800 py-3 text-center text-[14px] font-bold tabular-nums text-emerald-300`}>
                         <span className="!pl-3 text-left text-[12px] uppercase tracking-[0.12em]">Proyección al cierre<span className="block text-[11px] font-normal normal-case tracking-normal text-stone-400">faltan {diasQueFaltan} {diasQueFaltan === 1 ? "día" : "días"} de reparto</span></span>
-                        {(() => { const d = diasDeVenta; const pr = (v: number, dec = 0) => (v + (v / d) * diasQueFaltan).toLocaleString("es-AR", { maximumFractionDigits: dec }); return <><span>{pr(totalDia.pedidos)}</span><span>{pr(totalDia.paq, 1)}</span><span>{pr(totalDia.uni)}</span><span>{pr(totalDia.tomate)}</span><span>{pr(totalDia.cebolla)}</span><span>{pr(totalDia.pizzas)}</span><span>{pr(totalDia.foc)}</span><span className="text-[15px] text-white">{pesos(totalDia.neto + (totalDia.neto / d) * diasQueFaltan)}</span></>; })()}
+                        {(() => { const d = diasDeVenta; const pr = (v: number, dec = 0) => (v + (v / d) * diasQueFaltan).toLocaleString("es-AR", { maximumFractionDigits: dec }); return <><span>{pr(totalDia.pedidos)}</span><span>{pr(totalDia.paq, 1)}</span><span>{pr(totalDia.uni)}</span><span>{pr(totalDia.tomate)}</span><span>{pr(totalDia.cebolla)}</span><span>{pr(totalDia.pizzas)}</span><span>{pr(totalDia.foc)}</span><span>{totalDia.log === 0 ? "—" : "$ " + pr(totalDia.log)}</span><span className="text-[15px] text-white">{pesos(totalDia.neto + (totalDia.neto / d) * diasQueFaltan)}</span></>; })()}
                       </div>
                     )}
                     <p className="border-t border-stone-700 px-3 py-2 text-[12px] text-stone-400">

@@ -667,3 +667,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## SEMANA: columna "Costo total" (pedido del dueño)
 - En `/pedidos/semana`, **a la derecha de COSTO LOGÍSTICO** hay una columna más, **COSTO TOTAL**: lo que cuestan en pesos las camionetas que salen ese día (suma del costo de cada vuelta con pedidos; ej. $ 500.000), y en la fila TOTAL SEMANA la suma de la semana. Muestra "—" si no hay camionetas o falta cargar el costo de alguna (para no mostrar un total incompleto). Vale para todas las semanas (mismo código).
+
+## Estadísticas: costo de logística del mes (pedido del dueño)
+- En `/comercial/estadisticas`, **a la izquierda de Facturación**: un instrumento **"Logística"** en la franja de arriba (costo total de las camionetas del mes) y una columna **LOGÍSTICA** en "Resumen por día" (por día, subtotal de cada semana, total del mes, promedio por día de venta y proyección). Es la suma de `Salida.costoLogistica` (con IVA) de las vueltas que salieron con pedidos no cancelados, igual que en Pedidos → Semana; se ve en cualquier mes con ← →. Un `*` rojo en un día avisa que falta cargar el costo de alguna camioneta (ese costo cuenta 0).
