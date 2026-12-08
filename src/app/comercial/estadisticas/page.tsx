@@ -210,7 +210,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
                     const num = (n: number) => (vacio || n === 0 ? <span className="text-stone-300">—</span> : n.toLocaleString("es-AR", { maximumFractionDigits: 1 }));
                     return (
                       <div key={x.f} className={`grid ${COLS_DIA} ${CELDAS} divide-x divide-stone-200 border-b border-stone-200 py-2 text-center text-[13.5px] tabular-nums hover:bg-crema-50 ${x.f === hoy() ? "bg-crema-50" : ""}`}>
-                        <span className="!pl-3 text-left font-semibold text-stone-800">{x.nombre.slice(0, 3)} {x.dia}</span>
+                        <span className="!pl-3 text-left font-semibold text-stone-800"><Link href={`/pedidos/dia/${x.f}`} className="underline-offset-2 hover:text-verde-700 hover:underline" title="Abrir la hoja de ruta de este día">{x.nombre.slice(0, 3)} {x.dia} ›</Link></span>
                         <span>{num(x.pedidos)}</span><span>{num(x.paq)}</span><span>{num(x.uni)}</span><span>{num(x.tomate)}</span><span>{num(x.cebolla)}</span><span>{num(x.pizzas)}</span><span>{num(x.foc)}</span>
                         <span>{x.log === 0 ? <span className="text-stone-300">—</span> : <>{pesos(x.log)}{x.logFalta && <span className="text-rojo-700" title="Falta cargar el costo de alguna camioneta"> *</span>}</>}</span>
                         <span className="font-bold text-stone-900">{vacio ? <span className="text-stone-300">—</span> : pesos(x.neto)}</span>
