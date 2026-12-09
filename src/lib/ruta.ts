@@ -63,21 +63,23 @@ export function paquetesYPizzas(items: RenglonRuta[]) {
  * "OLIVA + CHERRY … X2" es un pack mixto: una de oliva y una de cherry (X2 = el total del pack, mitad y mitad).
  */
 export function focacciasPorTipo(items: RenglonRuta[]) {
-  const r = { oliva: 0, cherry: 0 };
+  const r = { oliva: 0, cherry: 0, pandulce: 0 };
   for (const i of items) {
     const nom = sinTildes((i.nombre ?? "").toUpperCase());
     const cant = i.cantidad + (i.sinCargo ?? 0);
     if (nom.includes("COMBO TOSCANO")) { r.oliva += i.cantidad; r.cherry += i.cantidad; continue; } // trae 1 focaccia de oliva y 1 de cherry por combo
-    if (nom.includes("COMBO NAVIDE")) { r.oliva += 2 * i.cantidad; continue; } // combo navideño = napolitano + 2 focaccias de pan dulce (cuentan como oliva)
+    if (nom.includes("COMBO NAVIDE")) { r.pandulce += 2 * i.cantidad; continue; } // combo navideño = napolitano + 2 focaccias de pan dulce
     if (nom.includes("COMBO NAPOLITANO")) { if (nom.includes("FOCACCIA")) r.oliva += 2 * i.cantidad; continue; } // solo el combo "+ 2 FOCACCIA" las trae
+    const pan = nom.includes("PAN DULCE");
     const cherry = nom.includes("CHERRY");
     const oliva = nom.includes("OLIVA");
-    if (!cherry && !nom.includes("FOCACCIA")) continue;
+    if (!cherry && !pan && !nom.includes("FOCACCIA")) continue;
     const xs = [...nom.matchAll(/\bX\s*(\d+)\b/g)]; // "X2" en cualquier parte del nombre (ej. "… X2 UNIDADES", "(X2)")
     const x = xs.length ? xs[xs.length - 1] : null;
     const mixto = cherry && oliva;
     const unidades = x ? Number(x[1]) : mixto ? 2 : 1; // unidades que trae cada una comprada (el pack mixto sin "X" trae 1 de cada)
     if (mixto) { r.oliva += cant * (unidades / 2); r.cherry += cant * (unidades / 2); } // pack mixto
+    else if (pan) r.pandulce += cant * unidades;
     else if (cherry) r.cherry += cant * unidades;
     else r.oliva += cant * unidades;
   }
@@ -87,7 +89,7 @@ export function focacciasPorTipo(items: RenglonRuta[]) {
 /** Total de focaccias (oliva + cherry). */
 export function focacciasDe(items: RenglonRuta[]) {
   const f = focacciasPorTipo(items);
-  return f.oliva + f.cherry;
+  return f.oliva + f.cherry + f.pandulce;
 }
 
 /** Pizzas de 19 cm (pedido del dueño: se cuentan siempre por UNIDAD, nunca como paquetes). */
@@ -156,7 +158,7 @@ export function otrosProductos(items: RenglonRuta[]) {
     const n = sinTildes(nombre.toUpperCase());
     if (!nombre || i.paquetesPor === 0 || n.startsWith("ENVIO")) continue; // el envío no es un producto
     if (claseDe(nombre) || n.includes("COMBO NAPOLITANO") || otrasPizzasDe([i]) > 0) continue; // pizzas y prepizzas (incluidas las de 19 cm, que salen en "Otras pizzas")
-    if (focacciasPorTipo([i]).oliva + focacciasPorTipo([i]).cherry > 0) continue; // focaccias
+    if (focacciasDe([i]) > 0) continue; // focaccias
     total.set(nombre.toUpperCase(), (total.get(nombre.toUpperCase()) ?? 0) + i.cantidad + (i.sinCargo ?? 0));
   }
   return [...total.entries()].map(([nombre, cantidad]) => ({ nombre, cantidad })).filter((x) => x.cantidad > 0).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));

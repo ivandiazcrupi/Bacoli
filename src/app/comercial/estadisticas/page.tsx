@@ -4,7 +4,7 @@ import { Cabecera } from "@/components/Cabecera";
 import { importeVigente } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { aFecha, deFecha, esFechaValida, hoy, nombreDia, sumarDias } from "@/lib/fechas";
-import { bultosDe, focacciasPorTipo, totalUnidades, unidadesPorSabor } from "@/lib/ruta";
+import { bultosDe, focacciasDe, focacciasPorTipo, totalUnidades, unidadesPorSabor } from "@/lib/ruta";
 import { exigirOficina } from "@/lib/session";
 import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
 import { ventasEntregadas } from "@/lib/vendedores";
@@ -55,7 +55,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
   const faltaCostoMes = [...costoPorDia.values()].some((c) => c.faltan);
 
   // Cada pedido entregado cuenta en el mes de su día de entrega.
-  type P = { f: string; web: boolean; clienteId: string | null; cliente: string; zona: string; tipo: string; paq: number; neto: number; entregado: boolean; sabores: ReturnType<typeof unidadesPorSabor>; foc: number; focOliva: number; focCherry: number };
+  type P = { f: string; web: boolean; clienteId: string | null; cliente: string; zona: string; tipo: string; paq: number; neto: number; entregado: boolean; sabores: ReturnType<typeof unidadesPorSabor>; foc: number; focOliva: number; focCherry: number; focPan: number };
   const filas: P[] = pedidos.map((p) => {
     const web = p.origen === "WEB";
     // Facturación = el importe FINAL del pedido tal cual quedó (con IVA en los de factura, sin IVA en los de remito; la tienda, lo que pagó).
@@ -63,7 +63,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
     return {
       f: p.fechaEntrega ? p.fechaEntrega.toISOString().slice(0, 10) : fechaAR(p.creadoEn), web, clienteId: p.clienteId, cliente: p.cliente?.nombre ?? "", zona: p.punto?.zona.nombre ?? "",
       tipo: web ? "Tienda online" : p.conFactura ? "Con factura" : "Con remito", paq: bultosDe(p.items), neto, entregado: p.estado === "ENTREGADO",
-      sabores: unidadesPorSabor(p.items), foc: focacciasPorTipo(p.items).oliva + focacciasPorTipo(p.items).cherry, focOliva: focacciasPorTipo(p.items).oliva, focCherry: focacciasPorTipo(p.items).cherry,
+      sabores: unidadesPorSabor(p.items), foc: focacciasDe(p.items), focOliva: focacciasPorTipo(p.items).oliva, focCherry: focacciasPorTipo(p.items).cherry, focPan: focacciasPorTipo(p.items).pandulce,
     };
   });
   const delMes = filas.filter((p) => mesDe(p.f) === mes);
@@ -143,6 +143,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
     { nombre: "Pizzas por unidad", valor: delMes.reduce((t, p) => t + p.sabores.pizzas, 0) },
     { nombre: "Focaccia oliva", valor: delMes.reduce((t, p) => t + p.focOliva, 0) },
     { nombre: "Focaccia cherry", valor: delMes.reduce((t, p) => t + p.focCherry, 0) },
+    { nombre: "Focaccia pan dulce", valor: delMes.reduce((t, p) => t + p.focPan, 0) },
   ].filter((x) => x.valor > 0);
 
   const variacion = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);

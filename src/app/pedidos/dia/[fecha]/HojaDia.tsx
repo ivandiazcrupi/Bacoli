@@ -49,6 +49,7 @@ export type Fila = {
   unidCosto: number; // unidades que cuentan para el costo logístico (napolitanas + otras pizzas + focaccias)
   focOliva: number;
   focCherry: number;
+  focPan: number;
   webOrden: string | null; // pedido de la tienda online: sin cuenta corriente ni remito
   pagoMp: boolean; // pedido de la tienda ya pagado (Mercado Pago o transferencia confirmada)
   pagoTexto: string | null;
@@ -796,7 +797,7 @@ export function HojaDia({ estadoDia, hoy, siluetas, titulo, fecha, filasIniciale
   // Costo logístico GENERAL del día: lo que cuestan todas las camionetas con pedidos ÷ las unidades que llevan entre todas.
   const conPedidos = salidas.filter((sa) => filas.some((f) => f.salidaId === sa.id));
   const costoDia = conPedidos.reduce((t, sa) => t + (sa.costo ? Number(sa.costo) : 0), 0);
-  const unidadesDia = filas.filter((f) => f.salidaId !== null && !f.cobranza).reduce((t, f) => t + f.sabores.tomate + f.sabores.cebolla + f.sabores.pizzas + f.focOliva + f.focCherry, 0);
+  const unidadesDia = filas.filter((f) => f.salidaId !== null && !f.cobranza).reduce((t, f) => t + f.sabores.tomate + f.sabores.cebolla + f.sabores.pizzas + f.focOliva + f.focCherry + f.focPan, 0);
   const costoPorUnidadDia = conPedidos.length > 0 && faltaCosto.length === 0 && unidadesDia > 0 ? costoDia / unidadesDia : null;
   const diaSePasa = costoPorUnidadDia !== null && costoPorUnidadDia > topeCosto;
   // Un gerente puede aprobar un costo que se pasa; la aprobación vale solo mientras el costo y las unidades sigan iguales.
@@ -880,7 +881,7 @@ export function HojaDia({ estadoDia, hoy, siluetas, titulo, fecha, filasIniciale
             </div>
           );
         })}
-        {([["Focaccia oliva", "focOliva"], ["Focaccia cherry", "focCherry"]] as const).map(([rotulo, clave]) => {
+        {([["Focaccia oliva", "focOliva"], ["Focaccia cherry", "focCherry"], ["Focaccia pan dulce", "focPan"]] as const).map(([rotulo, clave]) => {
           const n = filas.reduce((t, f) => t + f[clave], 0); // en gris con 0 hasta que se carga una
           return (
             <div key={clave} className={`inline-flex items-baseline gap-2 rounded-md border px-5 py-2 ${n === 0 ? "border-stone-300 bg-stone-100 text-stone-400" : "border-stone-400 bg-white"}`}>

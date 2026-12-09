@@ -88,6 +88,7 @@ export function aFila(p: PedidoCompleto, debe: Set<string>): Fila {
     unidCosto: unidadesParaCosto(p.items),
     focOliva: focacciasPorTipo(p.items).oliva,
     focCherry: focacciasPorTipo(p.items).cherry,
+    focPan: focacciasPorTipo(p.items).pandulce,
     webOrden: p.webOrden,
     pagoMp: webPagado(p.webOrden, p.webPago),
     pagoTexto: textoPagoWeb(p.webPago),
