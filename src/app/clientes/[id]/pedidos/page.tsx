@@ -14,9 +14,10 @@ import { Resumen } from "@/app/cuentas/estilo";
 import { TablaPedidos } from "./TablaPedidos";
 
 // Historial de pedidos de un cliente: el más reciente primero. Tocar un pedido lo abre.
-export default async function PedidosDelCliente({ params }: { params: Promise<{ id: string }> }) {
+export default async function PedidosDelCliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ punto?: string }> }) {
   const usuario = await exigirOficina();
   const { id } = await params;
+  const { punto } = await searchParams;
   const cliente = await db.cliente.findUnique({ where: { id } });
   if (!cliente) notFound();
 
@@ -25,6 +26,10 @@ export default async function PedidosDelCliente({ params }: { params: Promise<{ 
     include: { items: true, punto: true },
     orderBy: [{ creadoEn: "desc" }],
   });
+
+  // Si se llegó desde una sucursal de la lista de Clientes, la tabla arranca filtrada por esa sucursal.
+  const p0 = punto ? await db.puntoEntrega.findFirst({ where: { id: punto, clienteId: id } }) : null;
+  const sucursalInicial = p0 ? `${p0.barrio ?? ""} · ${titulo(p0.direccion)}` : undefined;
 
   const vigentes = pedidos.filter((p) => p.estado === "PENDIENTE" || p.estado === "ENTREGADO");
   const sinPagar = pedidos.filter((p) => p.estado === "ENTREGADO" && !p.pagado).reduce((t, p) => t + importeVigente(p.items, Number(p.ivaPct), "PENDIENTE"), 0);
@@ -57,6 +62,7 @@ export default async function PedidosDelCliente({ params }: { params: Promise<{ 
           <p className="rounded-lg border border-dashed border-stone-300 p-4 text-stone-600">Este cliente todavía no tiene pedidos.</p>
         ) : (
           <TablaPedidos
+            sucursalInicial={sucursalInicial}
             filas={pedidos.map((p) => ({
               id: p.id,
               cargado: new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).format(p.creadoEn),

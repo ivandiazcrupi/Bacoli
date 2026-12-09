@@ -47,7 +47,7 @@ function FilaCliente({ c, modo }: { c: Cliente; modo: Modo }) {
   const accesos = (pid: string | undefined) => modo === "oficina" ? (
     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
       <Link href={`/cuentas/${c.id}`} className={acceso}>Cuenta corriente</Link>
-      <Link href={`/clientes/${c.id}/pedidos`} className={acceso}>Pedidos</Link>
+      <Link href={`/clientes/${c.id}/pedidos${pid ? `?punto=${pid}` : ""}`} className={acceso}>Pedidos</Link>
       <Link href={`/clientes/${c.id}`} className={accesoEditar}>Editar</Link>
     </div>
   ) : (

@@ -3,7 +3,7 @@
 import { num } from "@/lib/ruta";
 import { usarEstadoPersistente } from "@/lib/usarEstadoPersistente";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatoPesos } from "@/lib/numeros";
 import { CABECERA_TABLA } from "@/app/cuentas/estilo";
 import { FiltroLista, SEP } from "@/app/cuentas/FiltroLista";
@@ -42,7 +42,7 @@ const textoPago = (f: FilaPedido) => (f.pagado ? "Pagado" : f.estado === "ENTREG
 const textoSucursal = (f: FilaPedido) => (f.barrio || f.direccion ? `${f.barrio} · ${f.direccion}` : "—");
 const entradaFiltro = "h-7 w-full min-w-0 rounded border border-stone-300 bg-white px-1.5 text-center text-[12px] font-normal normal-case tracking-normal text-stone-800 placeholder:text-stone-300 focus:border-verde-700 focus:outline-none";
 
-export function TablaPedidos({ filas }: { filas: FilaPedido[] }) {
+export function TablaPedidos({ filas, sucursalInicial }: { filas: FilaPedido[]; sucursalInicial?: string }) {
   const [orden, setOrden] = usarEstadoPersistente<{ col: Col; asc: boolean }>("orden", { col: "cargado", asc: false });
   // Filtros arriba de cada columna (como en Cuenta corriente): los de lista permiten elegir varios.
   const [fCargado, setFCargado] = usarEstadoPersistente("fCargado", "");
@@ -53,6 +53,8 @@ export function TablaPedidos({ filas }: { filas: FilaPedido[] }) {
   const [fComprobante, setFComprobante] = usarEstadoPersistente("fComprobante", "");
   const [fEstado, setFEstado] = usarEstadoPersistente("fEstado", "");
   const [fPago, setFPago] = usarEstadoPersistente("fPago", "");
+  // Llegó desde una sucursal puntual: se filtra por ella (se puede cambiar o quitar con los filtros).
+  useEffect(() => { if (sucursalInicial) setFSucursal(sucursalInicial); }, [sucursalInicial, setFSucursal]);
   const hayFiltros = !!(fCargado.trim() || fEntrega.trim() || fSucursal || fPedido.trim() || fMonto.trim() || fComprobante.trim() || fEstado || fPago);
   const quitar = () => { setFCargado(""); setFEntrega(""); setFSucursal(""); setFPedido(""); setFMonto(""); setFComprobante(""); setFEstado(""); setFPago(""); };
   const sucursales = useMemo(() => [...new Set(filas.map(textoSucursal))].sort((a, b) => a.localeCompare(b, "es")), [filas]);
