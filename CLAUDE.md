@@ -673,3 +673,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Estadísticas: el día lleva a su hoja de ruta (pedido del dueño)
 - En "Resumen por día" de `/comercial/estadisticas`, tocar el nombre del día ("Mar 8 ›") abre la hoja de ruta de ese día (`/pedidos/dia/AAAA-MM-DD`).
+
+## Tienda: COMBO NAVIDEÑO y FOCACCIA PAN DULCE X2 (pedido del dueño)
+- **COMBO NAVIDEÑO** (reemplaza al napolitano en Navidad) = el combo napolitano + **2 focaccias de pan dulce**. Se carga como una línea "COMBO NAVIDEÑO" (2 paquetes de tomate = 4 pizzas, cuenta como tomate) y suma **2 focaccias por combo** en el contador de focaccia **oliva** (supuesto: las de pan dulce van con ese contador; no hay uno aparte). **FOCACCIA PAN DULCE X2** = 2 unidades por cada una comprada (como las otras X2); queda como "FOCACCIA PAN DULCE" en unidades y suma también en el contador oliva. Cuenta en Pedidos (Esperando día), Semana, hoja de ruta (pantalla e impresa) y costo. Pedidos ya cargados no se tocan. Falta ver un mail real para confirmar el nombre exacto.
