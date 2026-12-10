@@ -580,9 +580,11 @@ export async function subirListadoTienda(formData: FormData): Promise<{ ok: bool
   if (!(archivo instanceof File) || archivo.size === 0) return { ok: false, mensaje: "Elegí el archivo .xlsx que bajaste de Empretienda." };
   if (archivo.size > 10_000_000) return { ok: false, mensaje: "El archivo es demasiado grande." };
   const { completarDesdeListado } = await import("@/lib/empretienda-listado");
+  // Primero entran los pedidos nuevos (de los mails) y después se completan con los datos del listado.
+  const traidos = await importarPedidosWeb();
   const r = await completarDesdeListado(Buffer.from(await archivo.arrayBuffer()));
   revalidatePath("/pedidos", "layout");
-  return r;
+  return { ok: r.ok, mensaje: `${traidos.mensaje}\n\n${r.mensaje}` };
 }
 
 /** Botón "Probar conexión con la tienda": entra al panel de Empretienda y cuenta en qué paso llegó (sin datos personales). */

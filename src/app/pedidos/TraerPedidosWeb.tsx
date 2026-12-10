@@ -32,13 +32,14 @@ export function BotonTraerPedidos() {
         {trabajando ? "Trayendo…" : "Traer pedidos ahora"}
       </button>
       <label className={`${boton} inline-flex cursor-pointer items-center ${trabajando ? "opacity-50" : ""}`}>
-        Subir listado de Empretienda
+        <span aria-hidden className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded bg-[#ff5a3c] text-[10px] font-bold leading-none text-white">e</span>
+        Cargar pedidos desde Empretienda
         <input type="file" accept=".xlsx" className="hidden" disabled={trabajando} onChange={(e) => {
           const archivo = e.target.files?.[0];
           e.target.value = "";
           if (!archivo) return;
           empezar(async () => {
-            setMsg({ texto: "Leyendo el listado…", ok: true });
+            setMsg({ texto: "Trayendo los pedidos y leyendo el listado… puede tardar unos segundos.", ok: true });
             try {
               const fd = new FormData();
               fd.set("archivo", archivo);
