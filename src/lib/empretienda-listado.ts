@@ -40,6 +40,7 @@ export async function completarDesdeListado(archivo: Buffer): Promise<ResultadoL
   const iCp = col("envio - cp");
   const iMetodo = col("metodo de envio");
   const iCliente = col("cliente");
+  const iFecha = col("fecha");
   if (iOrden < 0 || (iNombre < 0 && iCliente < 0)) {
     return { ok: false, mensaje: `No reconozco las columnas del archivo. Encontré: ${filas[0].map(texto).filter(Boolean).join(", ")}.` };
   }
@@ -49,10 +50,10 @@ export async function completarDesdeListado(archivo: Buffer): Promise<ResultadoL
   for (const f of filas.slice(1)) { const o = g(f, iOrden).replace(/\D/g, ""); if (o) filasPorOrden.set(o, f); }
   const pedidos = await db.pedido.findMany({
     where: { origen: "WEB", estado: { not: "CANCELADO" }, webOrden: { in: [...filasPorOrden.keys()] } },
-    select: { id: true, webOrden: true, webNombre: true, webApellido: true, webDireccion: true, webTelefono: true, webEmail: true, webBarrio: true },
+    select: { id: true, webOrden: true, creadoEn: true, webNombre: true, webApellido: true, webDireccion: true, webTelefono: true, webEmail: true, webBarrio: true },
   });
 
-  let completados = 0, sinCambios = 0;
+  let completados = 0, sinCambios = 0, fechasCorregidas = 0;
   for (const p of pedidos) {
     const f = filasPorOrden.get(p.webOrden ?? "");
     if (!f) continue;
@@ -61,7 +62,14 @@ export async function completarDesdeListado(archivo: Buffer): Promise<ResultadoL
     const calle = valor(g(f, iCalle)), numero = valor(g(f, iNumero)), piso = valor(g(f, iPiso)), dpto = valor(g(f, iDpto));
     const direccion = limpiarDireccion([calle, numero, piso ? `Piso: ${piso}` : "", dpto ? `Dpto: ${dpto}` : ""].filter(Boolean).join(" - "));
     const barrio = mayus(obtenerLocalidad(g(f, iCiudad), g(f, iProv), g(f, iCp), g(f, iMetodo)));
-    const datos: Record<string, string> = {};
+    const datos: Record<string, string | Date> = {};
+    // Fecha real del pedido (hora de Argentina, UTC-3): corrige los que el sistema cargó tarde.
+    const fm = g(f, iFecha).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})/);
+    if (fm) {
+      const anio = Number(fm[3]) < 100 ? 2000 + Number(fm[3]) : Number(fm[3]);
+      const real = new Date(Date.UTC(anio, Number(fm[2]) - 1, Number(fm[1]), Number(fm[4]) + 3, Number(fm[5])));
+      if (!Number.isNaN(real.getTime()) && Math.abs(real.getTime() - p.creadoEn.getTime()) > 60_000) { datos.creadoEn = real; fechasCorregidas++; }
+    }
     if ((!p.webNombre || p.webNombre === "SIN NOMBRE") && nombreCompleto) datos.webNombre = mayus(nombreCompleto.split(" ")[0]);
     if (!p.webApellido && apellido) datos.webApellido = apellido;
     if (!p.webDireccion && direccion) datos.webDireccion = direccion;
@@ -74,6 +82,7 @@ export async function completarDesdeListado(archivo: Buffer): Promise<ResultadoL
   return {
     ok: true,
     mensaje: `Listo: completé ${completados} pedido${completados === 1 ? "" : "s"} de la tienda.` +
+      (fechasCorregidas ? ` Corregí la fecha de ${fechasCorregidas}.` : "") +
       (sinCambios ? ` ${sinCambios} ya tenían todos los datos.` : "") +
       (noEstan ? ` ${noEstan} filas del archivo no están en el sistema (pedidos viejos, cancelados o que todavía no entraron).` : ""),
   };

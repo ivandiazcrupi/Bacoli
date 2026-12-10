@@ -164,7 +164,7 @@ export async function cargarCatalogo(): Promise<Catalogo> {
 
 export type ResultadoImportacion = { ok: boolean; nuevos: number; yaCargados: number; mensaje: string };
 
-type OrdenNueva = PedidoPlanilla & { email?: string; apellido?: string};
+type OrdenNueva = PedidoPlanilla & { email?: string; apellido?: string; fecha?: Date };
 
 /** Crea un pedido por cada orden que todavía no está en el sistema. Nunca repite un N° de orden (es único en la base). */
 async function crearPedidosWeb(pedidos: OrdenNueva[]): Promise<ResultadoImportacion> {
@@ -189,6 +189,7 @@ async function crearPedidosWeb(pedidos: OrdenNueva[]): Promise<ResultadoImportac
           conFactura: false,
           ivaPct: 0,
           creadoPorId: "empretienda",
+          ...(p.fecha ? { creadoEn: p.fecha } : {}), // la fecha real del pedido (la del mail), no la de cuando el sistema lo leyó
           webOrden: p.orden,
           webNombre: mayus(p.cliente.replace(/\(\s*x\d+\s*\)/i, "").trim()) || "SIN NOMBRE",
           webDireccion: limpiarDireccion(p.direccion) || null,

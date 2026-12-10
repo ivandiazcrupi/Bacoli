@@ -6,7 +6,7 @@ import type { PedidoPlanilla, RenglonPlanilla } from "@/lib/empretienda";
  * se puede comparar fila por fila antes de dejar de usar el script. Además trae el email del comprador.
  */
 
-export type OrdenDeMail = PedidoPlanilla & { email: string; metodoPago: string; estadoPago: string; metodoEnvio: string; cp: string; ciudad: string; provincia: string; apellido: string };
+export type OrdenDeMail = PedidoPlanilla & { email: string; metodoPago: string; estadoPago: string; metodoEnvio: string; cp: string; ciudad: string; provincia: string; apellido: string; fecha?: Date };
 
 /** Pasa el HTML del mail a texto con un dato por línea (como lo hace Gmail con getPlainBody). */
 export function htmlATexto(html: string): string {
