@@ -1,5 +1,5 @@
 import "server-only";
-import readXlsxFile from "read-excel-file/node";
+import readXlsxFile from "read-excel-file/universal-single-thread";
 import { db } from "@/lib/db";
 import { mayus } from "@/lib/mayusculas";
 import { limpiarDireccion } from "@/lib/empretienda";
@@ -18,7 +18,7 @@ export type ResultadoListado = { ok: boolean; mensaje: string };
 export async function completarDesdeListado(archivo: Buffer): Promise<ResultadoListado> {
   let filas: unknown[][];
   try {
-    const r = (await readXlsxFile(archivo)) as unknown;
+    const r = (await readXlsxFile(new Blob([new Uint8Array(archivo)]))) as unknown;
     filas = Array.isArray(r) && Array.isArray((r as unknown[][])[0]) && !("data" in (r as object[])[0]) ? (r as unknown[][]) : ((r as { data: unknown[][] }[])[0]?.data ?? []);
   } catch (e) {
     return { ok: false, mensaje: `No pude leer el archivo (${(e as Error).message}). Tiene que ser el .xlsx que baja el botón Exportar de Empretienda.` };
