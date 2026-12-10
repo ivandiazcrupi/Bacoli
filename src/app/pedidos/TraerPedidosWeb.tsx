@@ -24,7 +24,8 @@ export function BotonTraerPedidos() {
   return (
     <>
       <label className={`${boton} inline-flex cursor-pointer items-center ${trabajando ? "opacity-50" : ""}`}>
-        <span aria-hidden className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded bg-[#ff5a3c] text-[10px] font-bold leading-none text-white">e</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/empretienda.png" alt="" width={16} height={16} className="mr-1.5 h-4 w-4 rounded-[3px]" />
         Cargar pedidos desde Empretienda
         <input type="file" accept=".xlsx" className="hidden" disabled={trabajando} onChange={(e) => {
           const archivo = e.target.files?.[0];
