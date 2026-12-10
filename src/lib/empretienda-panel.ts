@@ -113,29 +113,39 @@ export async function entrarAlPanel(pasos: string[] = []): Promise<Conexion> {
     if (!/<form/i.test(r.html)) { pasos.push("   No encontré el formulario de ingreso (¿pide verificación 'no soy un robot'?)."); return { ok: false, pasos }; }
     const f1 = campos(r.html);
     pasos.push(`   Campos del formulario: ${Object.keys(f1).join(", ") || "(ninguno)"}${/captcha/i.test(r.html) ? " · HAY CAPTCHA" : ""}`);
-    const cuerpo = new URLSearchParams({ ...f1, username: usuario, password: clave });
-    if ("action" in f1) cuerpo.set("action", f1.action || "default");
     const desde = new Date();
-    r = await ir(jar, accion(r.html, r.url), { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: AUTH, referer: r.url }, body: cuerpo.toString() });
-    pasos.push(`2. Envío de usuario y clave: ${r.paso.join(" → ")}`);
-    // ¿Pide el código por mail?
-    if (!r.code && /<form/i.test(r.html)) {
-      const campo = campos(r.html);
-      pasos.push(`   Siguiente pantalla con campos: ${Object.keys(campo).join(", ") || "(ninguno)"}`);
-      if (/code|c[oó]digo/i.test(r.html)) {
-        pasos.push("3. Empretienda pidió un código por mail; lo busco en la casilla de Gmail…");
+    const enviar = async (campo: Record<string, string>, extra: Record<string, string>) => {
+      const cuerpo = new URLSearchParams({ ...campo, ...extra });
+      return ir(jar, accion(r.html, r.url), { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: AUTH, referer: r.url }, body: cuerpo.toString() });
+    };
+    let campo = f1;
+    for (let etapa = 2; etapa < 7 && !r.code; etapa++) {
+      const nombres = Object.keys(campo);
+      if (nombres.includes("password")) {
+        r = await enviar(campo, { username: usuario, password: clave });
+        pasos.push(`${etapa}. Pantalla de la clave: envío usuario y clave: ${r.paso.join(" → ")}`);
+      } else if (nombres.some((k) => /^code$|otp/i.test(k))) {
+        pasos.push(`${etapa}. Empretienda pidió un código por mail; lo busco en la casilla de Gmail…`);
         let cod: string | null = null;
         for (let i = 0; i < 6 && !cod; i++) { await new Promise((ok) => setTimeout(ok, 5000)); pasos.push(`   …busco el código (intento ${i + 1} de 6)`); cod = await leerCodigoDeMail(desde); }
         if (!cod) { pasos.push("   No encontré el código en la casilla (¿llega a otra casilla distinta de GMAIL_USUARIO?)."); return { ok: false, pasos }; }
         pasos.push("   Encontré el código y lo envío.");
-        const nombreCodigo = Object.keys(campo).find((k) => /code/i.test(k)) ?? "code";
-        r = await ir(jar, accion(r.html, r.url), { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: AUTH, referer: r.url }, body: new URLSearchParams({ ...campo, [nombreCodigo]: cod }).toString() });
+        r = await enviar(campo, { [nombres.find((k) => /^code$|otp/i.test(k)) as string]: cod });
         pasos.push(`   Respuesta al código: ${r.paso.join(" → ")}`);
+      } else if (nombres.includes("username")) {
+        r = await enviar(campo, { username: usuario });
+        pasos.push(`${etapa}. Pantalla del usuario: envío el usuario: ${r.paso.join(" → ")}`);
       } else {
-        const msg = htmlATexto(r.html).split("\n").filter((l) => /incorrect|inv[aá]lid|wrong|error|bloquead|blocked|no coincide/i.test(l)).slice(0, 2).join(" | ");
-        pasos.push(`   La pantalla no es la del código. ${msg ? `Dice: ${msg}` : ""}`);
+        const msg = htmlATexto(r.html).split("\n").slice(0, 12).join(" | ").slice(0, 300);
+        pasos.push(`${etapa}. Pantalla que no reconozco (campos: ${nombres.join(", ") || "ninguno"}). Dice: ${msg}`);
         return { ok: false, pasos };
       }
+      if (r.code) break;
+      if (!/<form/i.test(r.html)) { pasos.push("   La respuesta no trae formulario ni permiso de entrada."); return { ok: false, pasos }; }
+      const error = htmlATexto(r.html).split("\n").filter((l) => /incorrect|inv[aá]lid|wrong|error|bloquead|blocked|no coincide|wrong/i.test(l)).slice(0, 2).join(" | ");
+      if (error) pasos.push(`   Empretienda dice: ${error}`);
+      campo = campos(r.html);
+      pasos.push(`   Siguiente pantalla con campos: ${Object.keys(campo).join(", ") || "(ninguno)"}`);
     }
     if (!r.code) { pasos.push("   No llegué a recibir el permiso de entrada (code)."); return { ok: false, pasos }; }
     const tk = await fetch(`${AUTH}/oauth/token`, { method: "POST", signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ grant_type: "authorization_code", client_id: CLIENT_ID, code: r.code, code_verifier: verifier, redirect_uri: REDIRECT }) });
