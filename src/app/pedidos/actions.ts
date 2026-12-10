@@ -584,7 +584,7 @@ export async function subirListadoTienda(formData: FormData): Promise<{ ok: bool
   const traidos = await importarPedidosWeb();
   const r = await completarDesdeListado(Buffer.from(await archivo.arrayBuffer()));
   revalidatePath("/pedidos", "layout");
-  return { ok: r.ok, mensaje: `${traidos.mensaje}\n${r.mensaje}` };
+  return { ok: r.ok, mensaje: `${traidos.mensaje}\n\n${r.mensaje}` };
 }
 
 /** Botón "Probar conexión con la tienda": entra al panel de Empretienda y cuenta en qué paso llegó (sin datos personales). */
