@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { probarConexionTienda, traerPedidosWeb } from "./actions";
+import { subirListadoTienda, traerPedidosWeb } from "./actions";
 
 const boton = "h-8 whitespace-nowrap rounded-md border border-stone-400 bg-white px-2.5 text-[12px] font-medium shadow-sm hover:bg-crema-100 disabled:opacity-50";
 
@@ -31,18 +31,26 @@ export function BotonTraerPedidos() {
       })}>
         {trabajando ? "Trayendo…" : "Traer pedidos ahora"}
       </button>
-      <button type="button" disabled={trabajando} className={boton} onClick={() => empezar(async () => {
-        setMsg(null);
-        setMsg({ texto: "Probando la conexión… puede tardar hasta un minuto.", ok: true });
-        try {
-          const r = await probarConexionTienda();
-          setMsg({ texto: r.texto, ok: r.ok });
-        } catch (e) {
-          setMsg({ texto: `No se pudo completar la prueba (${(e as Error).message || "se cortó la conexión"}). Probá de nuevo en un minuto.`, ok: false });
-        }
-      })}>
-        Probar conexión con la tienda
-      </button>
+      <label className={`${boton} inline-flex cursor-pointer items-center ${trabajando ? "opacity-50" : ""}`}>
+        Subir listado de Empretienda
+        <input type="file" accept=".xlsx" className="hidden" disabled={trabajando} onChange={(e) => {
+          const archivo = e.target.files?.[0];
+          e.target.value = "";
+          if (!archivo) return;
+          empezar(async () => {
+            setMsg({ texto: "Leyendo el listado…", ok: true });
+            try {
+              const fd = new FormData();
+              fd.set("archivo", archivo);
+              const r = await subirListadoTienda(fd);
+              setMsg({ texto: r.mensaje, ok: r.ok });
+              router.refresh();
+            } catch (err) {
+              setMsg({ texto: `No se pudo leer el listado (${(err as Error).message || "se cortó la conexión"}).`, ok: false });
+            }
+          });
+        }} />
+      </label>
       {msg && <Cartel {...msg} cerrar={() => setMsg(null)} />}
     </>
   );
