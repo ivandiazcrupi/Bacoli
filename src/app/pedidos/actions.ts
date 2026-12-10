@@ -584,7 +584,7 @@ export async function subirListadoTienda(formData: FormData): Promise<{ ok: bool
     // Primero entran los pedidos nuevos (de los mails) y después se completan con los datos del listado.
     const traidos = await importarPedidosWeb();
     const r = await completarDesdeListado(Buffer.from(await archivo.arrayBuffer()));
-    revalidatePath("/pedidos", "layout");
+    // Sin revalidatePath: la pantalla se actualiza sola desde el botón (router.refresh); así un problema al dibujar la lista no tapa el resultado.
     return { ok: r.ok, mensaje: `${traidos.mensaje}\n\n${r.mensaje}` };
   } catch (e) {
     console.error("[tienda] falló subirListadoTienda", e);
