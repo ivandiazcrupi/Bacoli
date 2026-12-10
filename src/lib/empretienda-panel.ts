@@ -94,7 +94,10 @@ export type Conexion = { ok: boolean; token?: string; pasos: string[] };
 export async function entrarAlPanel(): Promise<Conexion> {
   const pasos: string[] = [];
   const usuario = process.env.EMPRETIENDA_USUARIO, clave = process.env.EMPRETIENDA_CLAVE;
-  if (!usuario || !clave) return { ok: false, pasos: ["Faltan las variables EMPRETIENDA_USUARIO y EMPRETIENDA_CLAVE en Railway."] };
+  if (!usuario || !clave) {
+    const parecidas = Object.keys(process.env).filter((k) => /empre|tienda|gmail/i.test(k)).map((k) => `"${k}"${process.env[k] ? "" : " (vacía)"}`);
+    return { ok: false, pasos: [`Faltan las variables EMPRETIENDA_USUARIO y EMPRETIENDA_CLAVE en Railway (usuario: ${usuario ? "sí" : "no"}, clave: ${clave ? "sí" : "no"}).`, `Variables con nombre parecido que ve el sistema: ${parecidas.join(", ") || "ninguna"}.`] };
+  }
   const jar = new Jar();
   const verifier = b64(randomBytes(32));
   const challenge = b64(createHash("sha256").update(verifier).digest());
