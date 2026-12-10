@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { subirListadoTienda, traerPedidosWeb } from "./actions";
+import { subirListadoTienda } from "./actions";
 
 const boton = "h-8 whitespace-nowrap rounded-md border border-stone-400 bg-white px-2.5 text-[12px] font-medium shadow-sm hover:bg-crema-100 disabled:opacity-50";
 
@@ -23,14 +23,6 @@ export function BotonTraerPedidos() {
   const [trabajando, empezar] = useTransition();
   return (
     <>
-      <button type="button" disabled={trabajando} className={boton} onClick={() => empezar(async () => {
-        setMsg(null);
-        const r = await traerPedidosWeb();
-        setMsg({ texto: r.mensaje, ok: r.ok });
-        router.refresh();
-      })}>
-        {trabajando ? "Trayendo…" : "Traer pedidos ahora"}
-      </button>
       <label className={`${boton} inline-flex cursor-pointer items-center ${trabajando ? "opacity-50" : ""}`}>
         <span aria-hidden className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded bg-[#ff5a3c] text-[10px] font-bold leading-none text-white">e</span>
         Cargar pedidos desde Empretienda
