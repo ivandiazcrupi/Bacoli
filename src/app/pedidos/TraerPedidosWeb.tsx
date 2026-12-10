@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { subirListadoTienda } from "./actions";
 
 const boton = "h-8 whitespace-nowrap rounded-md border border-stone-400 bg-white px-2.5 text-[12px] font-medium shadow-sm hover:bg-crema-100 disabled:opacity-50";
 
@@ -36,7 +35,8 @@ export function BotonTraerPedidos() {
             try {
               const fd = new FormData();
               fd.set("archivo", archivo);
-              const r = await subirListadoTienda(fd);
+              const res = await fetch("/api/tienda-listado", { method: "POST", body: fd });
+              const r = (await res.json()) as { ok: boolean; mensaje: string };
               setMsg({ texto: r.mensaje, ok: r.ok });
               router.refresh();
             } catch (err) {
