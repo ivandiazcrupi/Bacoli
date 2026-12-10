@@ -20,6 +20,8 @@ const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
 
 const b64 = (b: Buffer) => b.toString("base64url");
 
+let avanceGlobal: ((t: string) => void) | null = null;
+
 class Jar {
   private c = new Map<string, string>();
   guardar(res: Response) {
@@ -34,10 +36,11 @@ async function ir(jar: Jar, url: string, init: RequestInit = {}, max = 12): Prom
   let actual = url;
   let metodo = init;
   for (let i = 0; i < max; i++) {
-    const res = await fetch(actual, { ...metodo, signal: AbortSignal.timeout(15_000), redirect: "manual", headers: { "user-agent": UA, cookie: jar.get(), accept: "text/html,application/json", ...(metodo.headers as Record<string, string> | undefined) } });
+    const res = await fetch(actual, { ...metodo, signal: AbortSignal.timeout(10_000), redirect: "manual", headers: { "user-agent": UA, cookie: jar.get(), accept: "text/html,application/json", ...(metodo.headers as Record<string, string> | undefined) } });
     jar.guardar(res);
     const loc = res.headers.get("location");
     paso.push(`${res.status} ${new URL(actual).host}${new URL(actual).pathname}`);
+    if (i === 0) avanceGlobal?.(`   → ${res.status} ${new URL(actual).host}${new URL(actual).pathname}`);
     if (loc && res.status >= 300 && res.status < 400) {
       const sig = new URL(loc, actual).toString();
       if (sig.startsWith(REDIRECT)) { const u = new URL(sig); return { res, url: sig, html: "", code: u.searchParams.get("code") ?? undefined, paso }; }
@@ -91,13 +94,14 @@ async function leerCodigoDeMail(desde: Date): Promise<string | null> {
 export type Conexion = { ok: boolean; token?: string; pasos: string[] };
 
 /** Entra al panel como lo haría una persona y devuelve el token. `pasos` cuenta qué pasó (sin datos personales ni claves). */
-export async function entrarAlPanel(): Promise<Conexion> {
-  const pasos: string[] = [];
+export async function entrarAlPanel(pasos: string[] = []): Promise<Conexion> {
   const usuario = process.env.EMPRETIENDA_USUARIO, clave = process.env.EMPRETIENDA_CLAVE;
   if (!usuario || !clave) {
     const parecidas = Object.keys(process.env).filter((k) => /empre|tienda|gmail/i.test(k)).map((k) => `"${k}"${process.env[k] ? "" : " (vacía)"}`);
     return { ok: false, pasos: [`Faltan las variables EMPRETIENDA_USUARIO y EMPRETIENDA_CLAVE en Railway (usuario: ${usuario ? "sí" : "no"}, clave: ${clave ? "sí" : "no"}).`, `Variables con nombre parecido que ve el sistema: ${parecidas.join(", ") || "ninguna"}.`] };
   }
+  avanceGlobal = (t) => pasos.push(t);
+  pasos.push("0. Empiezo: abro la pantalla de ingreso de Empretienda…");
   const jar = new Jar();
   const verifier = b64(randomBytes(32));
   const challenge = b64(createHash("sha256").update(verifier).digest());
@@ -121,7 +125,7 @@ export async function entrarAlPanel(): Promise<Conexion> {
       if (/code|c[oó]digo/i.test(r.html)) {
         pasos.push("3. Empretienda pidió un código por mail; lo busco en la casilla de Gmail…");
         let cod: string | null = null;
-        for (let i = 0; i < 8 && !cod; i++) { await new Promise((ok) => setTimeout(ok, 5000)); cod = await leerCodigoDeMail(desde); }
+        for (let i = 0; i < 6 && !cod; i++) { await new Promise((ok) => setTimeout(ok, 5000)); pasos.push(`   …busco el código (intento ${i + 1} de 6)`); cod = await leerCodigoDeMail(desde); }
         if (!cod) { pasos.push("   No encontré el código en la casilla (¿llega a otra casilla distinta de GMAIL_USUARIO?)."); return { ok: false, pasos }; }
         pasos.push("   Encontré el código y lo envío.");
         const nombreCodigo = Object.keys(campo).find((k) => /code/i.test(k)) ?? "code";
@@ -134,7 +138,7 @@ export async function entrarAlPanel(): Promise<Conexion> {
       }
     }
     if (!r.code) { pasos.push("   No llegué a recibir el permiso de entrada (code)."); return { ok: false, pasos }; }
-    const tk = await fetch(`${AUTH}/oauth/token`, { method: "POST", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ grant_type: "authorization_code", client_id: CLIENT_ID, code: r.code, code_verifier: verifier, redirect_uri: REDIRECT }) });
+    const tk = await fetch(`${AUTH}/oauth/token`, { method: "POST", signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ grant_type: "authorization_code", client_id: CLIENT_ID, code: r.code, code_verifier: verifier, redirect_uri: REDIRECT }) });
     const j = (await tk.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
     if (!j.access_token) { pasos.push(`4. No se pudo obtener el token (${tk.status}${j.error_description ? ": " + j.error_description : ""}).`); return { ok: false, pasos }; }
     pasos.push("4. Entré al panel: token obtenido.");
@@ -148,12 +152,17 @@ export async function entrarAlPanel(): Promise<Conexion> {
 
 /** Primera prueba: entra y pide el listado de ventas. Cuenta qué estructura devuelve (nombres de campos, nunca los datos). */
 export async function probarConexion(): Promise<{ ok: boolean; texto: string }> {
-  const c = await Promise.race([entrarAlPanel(), new Promise<Conexion>((ok) => setTimeout(() => ok({ ok: false, pasos: ["La prueba tardó más de 90 segundos y se cortó (el sitio no respondió a tiempo)."] }), 90_000))]);
+  const avance: string[] = [];
+  let fin = false;
+  const c = await Promise.race([
+    entrarAlPanel(avance).then((x) => { fin = true; return x; }),
+    new Promise<Conexion>((ok) => setTimeout(() => ok({ ok: false, pasos: [...avance, `La prueba tardó más de 90 segundos y se cortó${fin ? "" : avance.length ? " (después del último paso de arriba)" : " (ni siquiera cargó la pantalla de ingreso)"}.`] }), 90_000)),
+  ]);
   const lineas = [...c.pasos];
   if (!c.ok || !c.token) return { ok: false, texto: lineas.join("\n") };
   for (const ruta of ["/sales?page=0&limit=3&sort=1&archived=0", "/ventas?page=0&limit=3&sort=1&archived=0", "/orders?page=0&limit=3"]) {
     try {
-      const res = await fetch(`${API}${ruta}`, { signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${c.token}`, "user-agent": UA, accept: "application/json" } });
+      const res = await fetch(`${API}${ruta}`, { signal: AbortSignal.timeout(10_000), headers: { authorization: `Bearer ${c.token}`, "user-agent": UA, accept: "application/json" } });
       const txt = await res.text();
       let forma = "";
       try {
