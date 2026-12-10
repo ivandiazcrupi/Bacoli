@@ -34,7 +34,7 @@ async function ir(jar: Jar, url: string, init: RequestInit = {}, max = 12): Prom
   let actual = url;
   let metodo = init;
   for (let i = 0; i < max; i++) {
-    const res = await fetch(actual, { ...metodo, redirect: "manual", headers: { "user-agent": UA, cookie: jar.get(), accept: "text/html,application/json", ...(metodo.headers as Record<string, string> | undefined) } });
+    const res = await fetch(actual, { ...metodo, signal: AbortSignal.timeout(15_000), redirect: "manual", headers: { "user-agent": UA, cookie: jar.get(), accept: "text/html,application/json", ...(metodo.headers as Record<string, string> | undefined) } });
     jar.guardar(res);
     const loc = res.headers.get("location");
     paso.push(`${res.status} ${new URL(actual).host}${new URL(actual).pathname}`);
@@ -64,7 +64,7 @@ const accion = (html: string, base: string) => { const a = html.match(/<form[^>]
 async function leerCodigoDeMail(desde: Date): Promise<string | null> {
   const user = process.env.GMAIL_USUARIO, pass = (process.env.GMAIL_CLAVE_APP ?? "").replace(/\s+/g, "");
   if (!user || !pass) return null;
-  const client = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user, pass }, logger: false });
+  const client = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user, pass }, logger: false, greetingTimeout: 10_000, socketTimeout: 20_000 });
   client.on("error", () => {});
   try {
     await client.connect();
@@ -134,25 +134,26 @@ export async function entrarAlPanel(): Promise<Conexion> {
       }
     }
     if (!r.code) { pasos.push("   No llegué a recibir el permiso de entrada (code)."); return { ok: false, pasos }; }
-    const tk = await fetch(`${AUTH}/oauth/token`, { method: "POST", headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ grant_type: "authorization_code", client_id: CLIENT_ID, code: r.code, code_verifier: verifier, redirect_uri: REDIRECT }) });
+    const tk = await fetch(`${AUTH}/oauth/token`, { method: "POST", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ grant_type: "authorization_code", client_id: CLIENT_ID, code: r.code, code_verifier: verifier, redirect_uri: REDIRECT }) });
     const j = (await tk.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
     if (!j.access_token) { pasos.push(`4. No se pudo obtener el token (${tk.status}${j.error_description ? ": " + j.error_description : ""}).`); return { ok: false, pasos }; }
     pasos.push("4. Entré al panel: token obtenido.");
     return { ok: true, token: j.access_token, pasos };
   } catch (e) {
-    pasos.push(`Error: ${(e as Error).message}`);
+    const m = (e as Error).name === "TimeoutError" ? "un paso tardó más de 15 segundos sin responder (puede que Empretienda bloquee el acceso desde el servidor)" : (e as Error).message;
+    pasos.push(`Error: ${m}`);
     return { ok: false, pasos };
   }
 }
 
 /** Primera prueba: entra y pide el listado de ventas. Cuenta qué estructura devuelve (nombres de campos, nunca los datos). */
 export async function probarConexion(): Promise<{ ok: boolean; texto: string }> {
-  const c = await entrarAlPanel();
+  const c = await Promise.race([entrarAlPanel(), new Promise<Conexion>((ok) => setTimeout(() => ok({ ok: false, pasos: ["La prueba tardó más de 90 segundos y se cortó (el sitio no respondió a tiempo)."] }), 90_000))]);
   const lineas = [...c.pasos];
   if (!c.ok || !c.token) return { ok: false, texto: lineas.join("\n") };
   for (const ruta of ["/sales?page=0&limit=3&sort=1&archived=0", "/ventas?page=0&limit=3&sort=1&archived=0", "/orders?page=0&limit=3"]) {
     try {
-      const res = await fetch(`${API}${ruta}`, { headers: { authorization: `Bearer ${c.token}`, "user-agent": UA, accept: "application/json" } });
+      const res = await fetch(`${API}${ruta}`, { signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${c.token}`, "user-agent": UA, accept: "application/json" } });
       const txt = await res.text();
       let forma = "";
       try {
