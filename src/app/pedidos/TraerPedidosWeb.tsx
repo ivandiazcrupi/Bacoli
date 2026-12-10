@@ -33,8 +33,13 @@ export function BotonTraerPedidos() {
       </button>
       <button type="button" disabled={trabajando} className={boton} onClick={() => empezar(async () => {
         setMsg(null);
-        const r = await probarConexionTienda();
-        setMsg({ texto: r.texto, ok: r.ok });
+        setMsg({ texto: "Probando la conexión… puede tardar hasta un minuto.", ok: true });
+        try {
+          const r = await probarConexionTienda();
+          setMsg({ texto: r.texto, ok: r.ok });
+        } catch (e) {
+          setMsg({ texto: `No se pudo completar la prueba (${(e as Error).message || "se cortó la conexión"}). Probá de nuevo en un minuto.`, ok: false });
+        }
       })}>
         Probar conexión con la tienda
       </button>

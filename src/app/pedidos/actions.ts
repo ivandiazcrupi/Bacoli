@@ -576,10 +576,16 @@ export async function traerPedidosWeb(): Promise<ResultadoImportacion> {
 /** Botón "Probar conexión con la tienda": entra al panel de Empretienda y cuenta en qué paso llegó (sin datos personales). */
 export async function probarConexionTienda(): Promise<{ ok: boolean; texto: string }> {
   await exigirOficina();
-  const { probarConexion } = await import("@/lib/empretienda-panel");
-  const r = await probarConexion();
-  console.log(`[tienda-panel]\n${r.texto}`);
-  return r;
+  try {
+    const { probarConexion } = await import("@/lib/empretienda-panel");
+    const r = await probarConexion();
+    console.log(`[tienda-panel]\n${r.texto}`);
+    return r;
+  } catch (e) {
+    const texto = `La prueba se cortó por un error: ${(e as Error).message ?? e}`;
+    console.error(`[tienda-panel] ${texto}`);
+    return { ok: false, texto };
+  }
 }
 
 /** Observación del pedido (se edita desde el resumen). Queda en formato oración y se ve en rojo debajo de la dirección. */
