@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { traerPedidosWeb } from "./actions";
+import { probarConexionTienda, traerPedidosWeb } from "./actions";
 
 const boton = "h-8 whitespace-nowrap rounded-md border border-stone-400 bg-white px-2.5 text-[12px] font-medium shadow-sm hover:bg-crema-100 disabled:opacity-50";
 
@@ -11,7 +11,7 @@ function Cartel({ texto, ok, cerrar }: { texto: string; ok: boolean; cerrar: () 
   return (
     <div role="status" className={`fixed bottom-14 left-1/2 z-40 max-w-xl -translate-x-1/2 rounded-lg border bg-white px-4 py-3 text-sm shadow-lg ${ok ? "border-stone-400 text-stone-800" : "border-rojo-600 text-rojo-700"}`}>
       <button type="button" onClick={cerrar} aria-label="Cerrar" className="float-right ml-3 text-stone-400 hover:text-stone-800">✕</button>
-      {texto}
+      <span className="whitespace-pre-line">{texto}</span>
     </div>
   );
 }
@@ -30,6 +30,13 @@ export function BotonTraerPedidos() {
         router.refresh();
       })}>
         {trabajando ? "Trayendo…" : "Traer pedidos ahora"}
+      </button>
+      <button type="button" disabled={trabajando} className={boton} onClick={() => empezar(async () => {
+        setMsg(null);
+        const r = await probarConexionTienda();
+        setMsg({ texto: r.texto, ok: r.ok });
+      })}>
+        Probar conexión con la tienda
       </button>
       {msg && <Cartel {...msg} cerrar={() => setMsg(null)} />}
     </>
