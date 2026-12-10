@@ -680,3 +680,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Clientes → "Pedidos" de una sucursal (pedido del dueño)
 - En la lista de Clientes, el botón **PEDIDOS** de cada línea abre `/clientes/[id]/pedidos?punto=ID` y la tabla arranca **filtrada por esa sucursal** (filtro Sucursal ya puesto; se cambia o se saca con "Quitar filtros"). Los pedidos de las otras sucursales siguen a un clic. Sin `?punto` (otros accesos) se ven todos.
+
+## Tienda: Empretienda cambió el formato del mail (dic. 2026)
+- Desde la orden #15186 el mail trae otro diseño ("Número de orden: #N", productos como "NOMBRE X4 / Cantidad: 1 · $ c/u", "Total:" con el monto debajo) y el sistema no entendía los productos. `leerMailOrden` (`src/lib/empretienda-mail.ts`) ahora pasa el formato nuevo al viejo (`normalizarMail`) y lee los dos. Prueba: `npx tsx scripts/probar-mail-nuevo.ts`. Los datos del cliente (nombre, calle, CP, email, teléfono) se leen por sus títulos de siempre: si en el mail nuevo cambiaron, hay que ver un mail completo.

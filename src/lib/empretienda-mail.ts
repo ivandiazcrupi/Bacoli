@@ -98,7 +98,22 @@ export function parsearProductos(texto: string): RenglonPlanilla[] {
 
 // ── El mail completo ────────────────────────────────────────────────────────────────────────────────
 /** Lee un mail de orden (ya pasado a texto, una línea por dato). Devuelve null si no es una orden. */
-export function leerMailOrden(cuerpo: string): OrdenDeMail | null {
+/** Formato nuevo del mail (dic. 2026): "NOMBRE X4 / Cantidad: 1 · $16325 c/u" → lo pasa al formato de siempre "1 x NOMBRE X4". */
+function normalizarMail(cuerpo: string): string {
+  const lineas = cuerpo.split("\n").map((l) => l.trim()).filter(Boolean);
+  const salida: string[] = [];
+  for (const linea of lineas) {
+    const m = linea.match(/^Cantidad:\s*(\d+)/i);
+    if (m && salida.length > 0 && !/^\d+\s*[xX]\s/.test(salida[salida.length - 1])) {
+      const nombre = salida.pop()!;
+      salida.push(`${m[1]} x ${nombre}`);
+    } else salida.push(linea);
+  }
+  return salida.join("\n");
+}
+
+export function leerMailOrden(cuerpoOriginal: string): OrdenDeMail | null {
+  const cuerpo = normalizarMail(cuerpoOriginal);
   const extraer = (patron: RegExp) => { const m = cuerpo.match(patron); return m ? m[1].trim() : ""; };
   const orden = extraer(/(?:Orden|Venta|Pedido)\s*(?:N[°ºo.]*\s*)?:?\s*#\s*(\d+)/i) || extraer(/(?:Orden|Venta|Pedido)\s*:\s*(\d+)/i); // "Orden: #123", "Orden #123", "Venta #123"…
   if (!orden) return null;
@@ -117,7 +132,7 @@ export function leerMailOrden(cuerpo: string): OrdenDeMail | null {
   const ciudad = extraer(/Ciudad:\s*([^\n]+)/i);
   const provincia = extraer(/Provincia:\s*([^\n]+)/i);
   const cp = extraer(/C.digo postal:\s*([^\n]+)/i);
-  const total = (cuerpo.match(/([\d.,]+)\s*\nTotal/i) ?? [])[1] ?? "";
+  const total = (cuerpo.match(/(?:^|\n)Total:\s*\$?\s*([\d.,]+)/i) ?? cuerpo.match(/([\d.,]+)\s*\nTotal/i) ?? [])[1] ?? "";
   const direccion = [calle, numero, piso ? `Piso: ${piso}` : "", dpto ? `Dpto: ${dpto}` : ""].filter(Boolean).join(" - ");
 
   let productosTexto = "";
