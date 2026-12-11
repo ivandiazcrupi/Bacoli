@@ -700,4 +700,3 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## SEMANA: producción estimada vs vendido (pedido del dueño)
 - En `/pedidos/semana` hay una columna **PRODUCCIÓN ESTIMADA** (a la derecha de Unidades): un casillero por día donde cualquiera de oficina escribe cuántas **unidades** se estima producir (Enter o salir del campo guarda; vacío la borra; tabla nueva `ProduccionEstimada`, migración `produccion_estimada`, solo agrega). La fila TOTAL SEMANA suma las estimadas y, debajo, un bloque (solo con la fila de totales desbloqueada) con **Producción estimada · Vendido (unidades = columna Unidades) · Diferencia** (estimada − vendido: verde si sobra, rojo si falta).
-- Debajo de cada casillero de producción estimada se ve la diferencia del día contra sus unidades vendidas ("+126 sobran" verde / "-50 faltan" rojo).

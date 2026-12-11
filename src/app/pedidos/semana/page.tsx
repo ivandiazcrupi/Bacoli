@@ -103,7 +103,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Pedidos: </span>{delDia.length}</span>
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Paquetes: </span>{num(paquetes)}</span>
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Unidades: </span>{unidades}</span>
-                <ProduccionCelda fecha={f} valor={estimadaDe.get(f) ?? null} vendido={unidades} />
+                <ProduccionCelda fecha={f} valor={estimadaDe.get(f) ?? null} />
                 <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{vacio ? "—" : formatoPesos(monto)}</span>
                 <span className={`font-semibold tabular-nums ${costoD === null ? "text-stone-400" : costoD > tope ? "text-rojo-700" : "text-verde-700"}`}><span className="text-xs font-normal text-stone-500 lg:hidden">Costo logístico: </span>{costoD === null ? "—" : <>{formatoPesos(costoD)}<span className="ml-1 text-[11px] font-normal text-stone-500">/ un.</span></>}</span>
                 <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Costo total: </span>{costoDia.completo ? formatoPesos(costoDia.costo) : "—"}</span>
