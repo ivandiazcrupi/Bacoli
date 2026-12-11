@@ -68,7 +68,13 @@ export function focacciasPorTipo(items: RenglonRuta[]) {
     const nom = sinTildes((i.nombre ?? "").toUpperCase());
     const cant = i.cantidad + (i.sinCargo ?? 0);
     if (nom.includes("COMBO TOSCANO")) { r.oliva += i.cantidad; r.cherry += i.cantidad; continue; } // trae 1 focaccia de oliva y 1 de cherry por combo
-    if (nom.includes("COMBO NAVIDE") && nom.includes("OLIVA") && nom.includes("CHERRY")) { r.oliva += i.cantidad; r.cherry += i.cantidad; continue; } // variante: 1 de oliva y 1 de cherry por combo
+    if (nom.includes("COMBO NAVIDE") && (nom.includes("OLIVA") || nom.includes("CHERRY"))) {
+      // variantes del navideño: 1 oliva + 1 cherry, 2 de oliva o 2 de cherry por combo
+      if (nom.includes("OLIVA") && nom.includes("CHERRY")) { r.oliva += i.cantidad; r.cherry += i.cantidad; }
+      else if (nom.includes("OLIVA")) r.oliva += 2 * i.cantidad;
+      else r.cherry += 2 * i.cantidad;
+      continue;
+    }
     if (nom.includes("COMBO NAVIDE")) { r.pandulce += 2 * i.cantidad; continue; } // combo navideño = napolitano + 2 focaccias de pan dulce
     if (nom.includes("COMBO NAPOLITANO")) { if (nom.includes("FOCACCIA")) r.oliva += 2 * i.cantidad; continue; } // solo el combo "+ 2 FOCACCIA" las trae
     const pan = nom.includes("PAN DULCE");

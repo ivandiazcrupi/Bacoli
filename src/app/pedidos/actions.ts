@@ -407,7 +407,7 @@ export async function actualizarPedidoWeb(pedidoId: string, _: EstadoPedidoForm,
         // Combo navideño: se elige qué focaccias trae (pan dulce u oliva y cherry); se anota en el nombre y los contadores lo leen de ahí.
         const foc = String(formData.get(`foc_${c.id}`) ?? "");
         const actual = pedido.items.find((x) => x.id === c.id)?.nombre ?? "";
-        const nombreNuevo = foc && /NAVIDE/i.test(actual) ? (foc === "oliva" ? "COMBO NAVIDEÑO OLIVA Y CHERRY" : "COMBO NAVIDEÑO") : null;
+        const nombreNuevo = foc && /NAVIDE/i.test(actual) ? ({ mixto: "COMBO NAVIDEÑO OLIVA Y CHERRY", oliva2: "COMBO NAVIDEÑO 2 OLIVA", cherry2: "COMBO NAVIDEÑO 2 CHERRY Y ROMERO" } as Record<string, string>)[foc] ?? "COMBO NAVIDEÑO" : null;
         await tx.pedidoItem.update({ where: { id: c.id }, data: { cantidad: c.cantidad, ...(nombreNuevo && nombreNuevo !== actual ? { nombre: nombreNuevo } : {}) } });
       }
     }

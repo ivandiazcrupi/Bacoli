@@ -59,9 +59,11 @@ export function EditorWeb({ pedidoId, items, datos, extras, pagado }: { pedidoId
               {i.nombre.toUpperCase().includes("NAVIDE") && (
                 <label className="mt-1 block text-xs text-stone-600">
                   Focaccias del combo
-                  <select name={`foc_${i.id}`} defaultValue={/OLIVA/i.test(i.nombre) ? "oliva" : "pandulce"} className="ml-1 rounded border border-stone-400 bg-white px-1.5 py-1 text-xs font-semibold text-stone-800">
+                  <select name={`foc_${i.id}`} defaultValue={/OLIVA/i.test(i.nombre) && /CHERRY/i.test(i.nombre) ? "mixto" : /OLIVA/i.test(i.nombre) ? "oliva2" : /CHERRY/i.test(i.nombre) ? "cherry2" : "pandulce"} className="ml-1 rounded border border-stone-400 bg-white px-1.5 py-1 text-xs font-semibold text-stone-800">
                     <option value="pandulce">2 de pan dulce</option>
-                    <option value="oliva">1 de oliva y 1 de cherry</option>
+                    <option value="oliva2">2 de oliva</option>
+                    <option value="cherry2">2 de cherry y romero</option>
+                    <option value="mixto">1 de oliva y 1 de cherry</option>
                   </select>
                 </label>
               )}
