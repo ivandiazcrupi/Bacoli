@@ -150,13 +150,23 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
             )}
           </div>
           {verTotales && (
-            <div className="grid grid-cols-3 border-t-2 border-stone-400 bg-white text-center">
-              <div className="px-5 py-4"><div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Producción estimada</div><div className="mt-1 text-2xl font-bold tabular-nums">{estimadaSemana ?? "—"}</div></div>
-              <div className="border-l border-stone-300 px-5 py-4"><div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Vendido (unidades)</div><div className="mt-1 text-2xl font-bold tabular-nums">{total.unidades}</div></div>
-              <div className="border-l border-stone-300 px-5 py-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Diferencia</div>
-                <div className={`mt-1 text-2xl font-bold tabular-nums ${estimadaSemana === null ? "text-stone-400" : diferencia < 0 ? "text-rojo-700" : "text-verde-700"}`}>{estimadaSemana === null ? "—" : `${diferencia > 0 ? "+" : ""}${diferencia}`}</div>
-                {estimadaSemana !== null && <div className="text-xs text-stone-500">{diferencia < 0 ? "faltan unidades para lo vendido" : diferencia > 0 ? "sobran unidades" : "justo"}</div>}
+            <div className="flex items-stretch justify-center gap-x-8 border-t-2 border-stone-400 bg-white px-5 py-5 text-center">
+              <div className="w-56">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Producción estimada</div>
+                <div className="mt-1 text-[22px] font-semibold tabular-nums text-stone-800">{estimadaSemana ?? "—"}</div>
+                <div className="text-xs text-stone-400">unidades</div>
+              </div>
+              <div className="self-center pb-4 text-2xl font-light text-stone-400" aria-hidden>−</div>
+              <div className="w-56">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Vendido</div>
+                <div className="mt-1 text-[22px] font-semibold tabular-nums text-stone-800">{total.unidades}</div>
+                <div className="text-xs text-stone-400">unidades</div>
+              </div>
+              <div className="self-center pb-4 text-2xl font-light text-stone-400" aria-hidden>=</div>
+              <div className={`w-56 rounded-md border px-3 py-1 ${estimadaSemana === null ? "border-stone-300 bg-stone-50" : diferencia < 0 ? "border-rojo-700/40 bg-rojo-50" : "border-verde-700/40 bg-verde-50"}`}>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Diferencia</div>
+                <div className={`mt-1 text-[22px] font-semibold tabular-nums ${estimadaSemana === null ? "text-stone-400" : diferencia < 0 ? "text-rojo-700" : "text-verde-700"}`}>{estimadaSemana === null ? "—" : `${diferencia > 0 ? "+" : ""}${diferencia}`}</div>
+                <div className="text-xs text-stone-500">{estimadaSemana === null ? "cargá la producción estimada" : diferencia < 0 ? "faltan unidades" : diferencia > 0 ? "sobran unidades" : "justo"}</div>
               </div>
             </div>
           )}
