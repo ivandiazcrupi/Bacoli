@@ -62,7 +62,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
 
   const costoSemana = costoDe(fechas);
   const estimadaSemana = estimadas.length === 0 ? null : estimadas.reduce((t, e) => t + e.unidades, 0);
-  const diferencia = (estimadaSemana ?? 0) - total.unidades; // + = sobra producción, − = falta
+  const diferencia = total.unidades - (estimadaSemana ?? 0); // vendido − estimado: − = se vendió menos de lo estimado, + = más
   const COLUMNAS = "lg:grid-cols-[12rem_1fr_1fr_1fr_1.2fr_1fr_1fr_1fr_1fr_1fr_7rem]";
 
   return (
@@ -156,17 +156,17 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <div className="mt-1 text-[22px] font-semibold tabular-nums text-stone-800">{estimadaSemana ?? "—"}</div>
                 <div className="text-xs text-stone-400">unidades</div>
               </div>
-              <div className="self-center pb-4 text-2xl font-light text-stone-400" aria-hidden>−</div>
+              <div className="self-center pb-4 text-xs font-semibold uppercase text-stone-400" aria-hidden>vs</div>
               <div className="w-56">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Vendido</div>
                 <div className="mt-1 text-[22px] font-semibold tabular-nums text-stone-800">{total.unidades}</div>
                 <div className="text-xs text-stone-400">unidades</div>
               </div>
-              <div className="self-center pb-4 text-2xl font-light text-stone-400" aria-hidden>=</div>
+              <div className="self-center pb-4 text-2xl font-light text-stone-400" aria-hidden>→</div>
               <div className={`w-56 rounded-md border px-3 py-1 ${estimadaSemana === null ? "border-stone-300 bg-stone-50" : diferencia < 0 ? "border-rojo-700/40 bg-rojo-50" : "border-verde-700/40 bg-verde-50"}`}>
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Diferencia</div>
                 <div className={`mt-1 text-[22px] font-semibold tabular-nums ${estimadaSemana === null ? "text-stone-400" : diferencia < 0 ? "text-rojo-700" : "text-verde-700"}`}>{estimadaSemana === null ? "—" : `${diferencia > 0 ? "+" : ""}${diferencia}`}</div>
-                <div className="text-xs text-stone-500">{estimadaSemana === null ? "cargá la producción estimada" : diferencia < 0 ? "faltan unidades" : diferencia > 0 ? "sobran unidades" : "justo"}</div>
+                <div className="text-xs text-stone-500">{estimadaSemana === null ? "cargá la producción estimada" : diferencia < 0 ? "vendimos menos de lo estimado" : diferencia > 0 ? "vendimos más de lo estimado" : "justo"}</div>
               </div>
             </div>
           )}
