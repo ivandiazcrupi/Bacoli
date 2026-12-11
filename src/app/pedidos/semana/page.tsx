@@ -8,6 +8,7 @@ import { formatoPesos } from "@/lib/numeros";
 import { bultosDe, num, TOPE_COSTO_POR_PIZZA, totalUnidades, unidadesParaCosto, unidadesPorSabor } from "@/lib/ruta";
 import { exigirOficina } from "@/lib/session";
 import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
+import { ProduccionCelda } from "./ProduccionCelda";
 import { DesbloquearTotales, OcultarTotales } from "./TotalFacturacion";
 import { CONTENEDOR_PEDIDOS, EncabezadoPedidos } from "../Encabezado";
 
@@ -20,14 +21,16 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
   const esta = semanaDeTrabajo();
   const verTotales = await vendedoresDesbloqueado();
 
-  const [pedidos, salidas, cerrados, empresa, sinDia] = await Promise.all([
+  const [pedidos, salidas, cerrados, empresa, sinDia, estimadas] = await Promise.all([
     db.pedido.findMany({ where: { estado: { not: "CANCELADO" }, origen: { not: "COBRANZA" }, fechaEntrega: { gte: aFecha(inicio), lte: aFecha(fin) } }, include: { items: true } }),
     db.salida.findMany({ where: { fecha: { gte: aFecha(inicio), lte: aFecha(fin) } }, include: { vehiculo: true }, orderBy: { orden: "asc" } }),
     db.diaCerrado.findMany({ where: { fecha: { gte: aFecha(inicio), lte: aFecha(fin) } } }),
     db.empresa.findUnique({ where: { id: "principal" }, select: { costoLogisticoUnidad: true } }),
     // Lo que todavía espera día en la hoja PEDIDOS (cualquier semana): para ver cómo viene lo que falta ubicar.
     db.pedido.findMany({ where: { estado: "PENDIENTE", fechaEntrega: null, origen: { not: "COBRANZA" } }, include: { items: true } }),
+    db.produccionEstimada.findMany({ where: { fecha: { gte: aFecha(inicio), lte: aFecha(fin) } } }),
   ]);
+  const estimadaDe = new Map(estimadas.map((e) => [deFecha(e.fecha), e.unidades]));
   const esperando = {
     pedidos: sinDia.length,
     paquetes: sinDia.reduce((s, p) => s + bultosDe(p.items), 0),
@@ -58,7 +61,9 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
   };
 
   const costoSemana = costoDe(fechas);
-  const COLUMNAS = "lg:grid-cols-[12rem_1fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_7rem]";
+  const estimadaSemana = estimadas.length === 0 ? null : estimadas.reduce((t, e) => t + e.unidades, 0);
+  const diferencia = (estimadaSemana ?? 0) - total.unidades; // + = sobra producción, − = falta
+  const COLUMNAS = "lg:grid-cols-[12rem_1fr_1fr_1fr_1.2fr_1fr_1fr_1fr_1fr_1fr_7rem]";
 
   return (
     <>
@@ -75,7 +80,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
 
         <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm">
           <div className={`hidden gap-x-4 px-5 py-3 text-center lg:grid ${cabeceraTabla} ${COLUMNAS}`}>
-            <span>Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span>Facturación</span><span>Costo logístico</span><span>Costo total</span><span>Entregas</span><span>Vehículos</span><span />
+            <span>Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span>Producción estimada</span><span>Facturación</span><span>Costo logístico</span><span>Costo total</span><span>Entregas</span><span>Vehículos</span><span />
           </div>
           {fechas.map((f) => {
             const delDia = pedidos.filter((p) => p.fechaEntrega && deFecha(p.fechaEntrega) === f);
@@ -98,6 +103,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Pedidos: </span>{delDia.length}</span>
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Paquetes: </span>{num(paquetes)}</span>
                 <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Unidades: </span>{unidades}</span>
+                <ProduccionCelda fecha={f} valor={estimadaDe.get(f) ?? null} />
                 <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{vacio ? "—" : formatoPesos(monto)}</span>
                 <span className={`font-semibold tabular-nums ${costoD === null ? "text-stone-400" : costoD > tope ? "text-rojo-700" : "text-verde-700"}`}><span className="text-xs font-normal text-stone-500 lg:hidden">Costo logístico: </span>{costoD === null ? "—" : <>{formatoPesos(costoD)}<span className="ml-1 text-[11px] font-normal text-stone-500">/ un.</span></>}</span>
                 <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Costo total: </span>{costoDia.completo ? formatoPesos(costoDia.costo) : "—"}</span>
@@ -116,6 +122,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
             <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Pedidos: </span>{esperando.pedidos}</span>
             <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Paquetes: </span>{num(esperando.paquetes)}</span>
             <span className="tabular-nums"><span className="text-xs text-stone-500 lg:hidden">Unidades: </span>{esperando.unidades}</span>
+            <span className="text-stone-300">—</span>
             <span className="font-semibold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{esperando.pedidos === 0 ? "—" : formatoPesos(esperando.monto)}</span>
             <span className="text-stone-300">—</span>
             <span className="text-stone-300">—</span>
@@ -130,6 +137,7 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Pedidos: </span>{total.pedidos}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Paquetes: </span>{num(total.paquetes)}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Unidades: </span>{total.unidades}</span>
+                <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Producción estimada: </span>{estimadaSemana === null ? "—" : estimadaSemana}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Facturación: </span>{total.pedidos === 0 ? "—" : formatoPesos(total.monto)}</span>
                 <span className={`font-bold tabular-nums ${costoSemana.porUnidad === null ? "text-stone-400" : costoSemana.porUnidad > tope ? "text-rojo-700" : "text-verde-700"}`}><span className="text-xs font-normal text-stone-500 lg:hidden">Costo logístico: </span>{costoSemana.porUnidad === null ? "—" : <>{formatoPesos(costoSemana.porUnidad)}<span className="ml-1 text-[11px] font-normal text-stone-500">/ un.</span></>}</span>
                 <span className="font-bold tabular-nums"><span className="text-xs font-normal text-stone-500 lg:hidden">Costo total: </span>{costoSemana.completo ? formatoPesos(costoSemana.costo) : "—"}</span>
@@ -138,9 +146,20 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
                 <OcultarTotales />
               </>
             ) : (
-              <span className="lg:col-span-9"><DesbloquearTotales /></span>
+              <span className="lg:col-span-10"><DesbloquearTotales /></span>
             )}
           </div>
+          {verTotales && (
+            <div className="grid grid-cols-3 border-t-2 border-stone-400 bg-white text-center">
+              <div className="px-5 py-4"><div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Producción estimada</div><div className="mt-1 text-2xl font-bold tabular-nums">{estimadaSemana ?? "—"}</div></div>
+              <div className="border-l border-stone-300 px-5 py-4"><div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Vendido (unidades)</div><div className="mt-1 text-2xl font-bold tabular-nums">{total.unidades}</div></div>
+              <div className="border-l border-stone-300 px-5 py-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Diferencia</div>
+                <div className={`mt-1 text-2xl font-bold tabular-nums ${estimadaSemana === null ? "text-stone-400" : diferencia < 0 ? "text-rojo-700" : "text-verde-700"}`}>{estimadaSemana === null ? "—" : `${diferencia > 0 ? "+" : ""}${diferencia}`}</div>
+                {estimadaSemana !== null && <div className="text-xs text-stone-500">{diferencia < 0 ? "faltan unidades para lo vendido" : diferencia > 0 ? "sobran unidades" : "justo"}</div>}
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </>

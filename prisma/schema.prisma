@@ -305,6 +305,14 @@ model DiaCerrado {
   cerradoEn  DateTime @default(now())
 }
 
+// Producción estimada por día (unidades): se carga en Pedidos → SEMANA y se compara con lo vendido.
+model ProduccionEstimada {
+  fecha     DateTime @id @db.Date
+  unidades  Int
+  editadoPor String
+  editadoEn DateTime @default(now()) @updatedAt
+}
+
 // Hoja de ruta "lista" (la que se arma el día anterior para salir a la mañana): la estructura queda inamovible —no se mueven pedidos,
 // camionetas ni orden— pero se siguen marcando entregas y cobros. Cualquiera de oficina puede volver a abrirla.
 model DiaListo {
