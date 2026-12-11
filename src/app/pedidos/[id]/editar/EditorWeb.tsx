@@ -54,7 +54,18 @@ export function EditorWeb({ pedidoId, items, datos, extras, pagado }: { pedidoId
         </div>
         {items.map((i) => (
           <div key={i.id} className={`grid grid-cols-[minmax(0,2fr)_6rem_11rem] items-center gap-x-4 border-t border-stone-400 px-5 py-2.5 text-center max-lg:grid-cols-1 max-lg:gap-y-2 ${cantidad(i.id) > 0 ? "bg-crema-50" : "bg-white"}`}>
-            <p className="font-semibold leading-snug">{i.nombre}</p>
+            <div>
+              <p className="font-semibold leading-snug">{i.nombre}</p>
+              {i.nombre.toUpperCase().includes("NAVIDE") && (
+                <label className="mt-1 block text-xs text-stone-600">
+                  Focaccias del combo
+                  <select name={`foc_${i.id}`} defaultValue={/OLIVA/i.test(i.nombre) ? "oliva" : "pandulce"} className="ml-1 rounded border border-stone-400 bg-white px-1.5 py-1 text-xs font-semibold text-stone-800">
+                    <option value="pandulce">2 de pan dulce</option>
+                    <option value="oliva">1 de oliva y 1 de cherry</option>
+                  </select>
+                </label>
+              )}
+            </div>
             <p className="text-sm text-stone-600">{i.unidad}</p>
             <div className="flex items-center justify-center gap-1">
               <button type="button" className={boton} onClick={() => cambiar(i.id, -1)} aria-label={`Menos ${i.nombre}`}>−</button>

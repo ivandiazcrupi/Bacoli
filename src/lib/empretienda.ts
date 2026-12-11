@@ -114,7 +114,7 @@ export function armarItems(renglones: RenglonPlanilla[], cat: Catalogo): ItemNue
       const conFocaccia = !toscano && !navideno && /FOCACCIA|MADRE/.test(texto);
       // Cada combo trae 2 paquetes de tomate: si el nombre no dice "2x", la cantidad sale de la columna Tomate (4 paquetes = 2 combos).
       const cantidadCombo = prefijo ? cantidadTexto : Math.max(1, Math.round(r.tomate / 2));
-      otros.push({ productoId: null, nombre: toscano ? "COMBO TOSCANO" : navideno ? "COMBO NAVIDEÑO" : conFocaccia ? "COMBO NAPOLITANO + 2 FOCACCIA" : "COMBO NAPOLITANO", sku: null, unidad: "combo", cantidad: cantidadCombo, paquetesPor: 2 });
+      otros.push({ productoId: null, nombre: toscano ? "COMBO TOSCANO" : navideno ? (texto.includes("OLIVA") && texto.includes("CHERRY") ? "COMBO NAVIDEÑO OLIVA Y CHERRY" : "COMBO NAVIDEÑO") : conFocaccia ? "COMBO NAPOLITANO + 2 FOCACCIA" : "COMBO NAPOLITANO", sku: null, unidad: "combo", cantidad: cantidadCombo, paquetesPor: 2 });
     } else if (texto.includes("TOMATE + CEBOLLA")) {
       sumar(cat.tomate, r.tomate || cantidadTexto);
       sumar(cat.cebolla, r.cebolla || cantidadTexto);

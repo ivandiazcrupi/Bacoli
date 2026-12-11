@@ -131,7 +131,7 @@ export default async function Tienda({ searchParams }: { searchParams: Promise<{
       if (desarmados && t.includes("COMBO")) {
         // Combo desarmado = lo que lleva adentro: 2 paquetes de prepizza tomate; el toscano suma además 1 focaccia de oliva y 1 de cherry; el "+ 2 FOCACCIA" suma 2 de oliva.
         sumar("PREPIZZA TOMATE", "paquete", 2 * it.cantidad, it.pedidoId, en);
-        if (t.includes("TOSCANO")) { sumar("FOCACCIA OLIVA", "unidad", it.cantidad, it.pedidoId, en); sumar("FOCACCIA CHERRY Y ROMERO", "unidad", it.cantidad, it.pedidoId, en); }
+        if (t.includes("TOSCANO") || (t.includes("NAVIDE") && t.includes("OLIVA") && t.includes("CHERRY"))) { sumar("FOCACCIA OLIVA", "unidad", it.cantidad, it.pedidoId, en); sumar("FOCACCIA CHERRY Y ROMERO", "unidad", it.cantidad, it.pedidoId, en); }
         else if (t.includes("FOCACCIA")) sumar("FOCACCIA OLIVA", "unidad", 2 * it.cantidad, it.pedidoId, en);
       } else sumar(nombre, it.unidad, it.cantidad, it.pedidoId, en);
     }

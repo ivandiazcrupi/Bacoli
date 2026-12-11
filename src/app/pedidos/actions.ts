@@ -403,7 +403,13 @@ export async function actualizarPedidoWeb(pedidoId: string, _: EstadoPedidoForm,
   await db.$transaction(async (tx) => {
     for (const c of cantidades) {
       if (c.cantidad === 0) await tx.pedidoItem.delete({ where: { id: c.id } });
-      else await tx.pedidoItem.update({ where: { id: c.id }, data: { cantidad: c.cantidad } });
+      else {
+        // Combo navideño: se elige qué focaccias trae (pan dulce u oliva y cherry); se anota en el nombre y los contadores lo leen de ahí.
+        const foc = String(formData.get(`foc_${c.id}`) ?? "");
+        const actual = pedido.items.find((x) => x.id === c.id)?.nombre ?? "";
+        const nombreNuevo = foc && /NAVIDE/i.test(actual) ? (foc === "oliva" ? "COMBO NAVIDEÑO OLIVA Y CHERRY" : "COMBO NAVIDEÑO") : null;
+        await tx.pedidoItem.update({ where: { id: c.id }, data: { cantidad: c.cantidad, ...(nombreNuevo && nombreNuevo !== actual ? { nombre: nombreNuevo } : {}) } });
+      }
     }
     for (const n of nuevos) await tx.pedidoItem.create({ data: { ...n, pedido: { connect: { id: pedidoId } } } });
     await tx.pedido.update({
