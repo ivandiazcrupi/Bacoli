@@ -85,11 +85,11 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
 
         <EncabezadoFicha id={id} nombre={vendedor.nombre} pct={pct} usuarioId={vendedor.usuarioId ?? ""} activo={vendedor.activo} clientes={suyos.length} usuarios={usuarios} otros={vendedores.filter((v) => v.id !== id)} />
 
-        <section aria-label="Resumen del mes" className="grid grid-cols-2 divide-stone-200 overflow-hidden rounded-xl border border-stone-300 bg-white lg:grid-cols-4 lg:divide-x">
-          {numeros.map(([t, v, d]) => (
-            <div key={t} className="px-6 py-4 text-center">
+        <section aria-label="Resumen del mes" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {numeros.map(([t, v, d], i) => (
+            <div key={t} className={`rounded-xl border border-stone-300 border-t-4 bg-white px-6 py-4 text-center ${["!border-t-verde-700", "!border-t-verde-800", "!border-t-stone-500", "!border-t-rojo-700"][i]}`}>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">{t}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900">{v}</p>
+              <p className={`mt-1 text-2xl font-semibold tabular-nums ${i === 1 ? "text-verde-800" : i === 3 ? "text-rojo-700" : "text-stone-900"}`}>{v}</p>
               <p className="mt-0.5 text-[12px] text-stone-500">{d}</p>
             </div>
           ))}
