@@ -51,11 +51,6 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
           {inactivos > 0 && <> · {totalPuntos - inactivos} activas y {inactivos} desactivadas</>}
         </p>
 
-        {vendedores.length > 0 && (
-          <p className="text-xs text-stone-500">
-            Vendedor de cada cliente: {vendedores.map((v) => <span key={v.id} className="mr-3"><b className="rounded border border-yellow-300 bg-yellow-100 px-1 text-stone-700">[{letras[v.id]}]</b> {v.nombre}</span>)}· sin vendedor = Fábrica. el vendedor se cambia en la ficha del cliente (Editar)
-          </p>
-        )}
 
         {clientes.length === 0 ? (
           <p className="rounded-lg border border-dashed border-stone-300 p-4 text-stone-600">No hay clientes con esos filtros.</p>
