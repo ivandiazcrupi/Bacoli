@@ -50,10 +50,8 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
     // Al cambiar el costo del vehículo se aplica directo a TODAS sus hojas de ruta (también las anteriores): la hoja recalcula el costo por unidad.
     if (formData.has("porDia")) {
       const v = (await db.vehiculo.findUnique({ where: { id: vehiculoId }, select: { costoLogistico: true, costosPorDia: true } }))!;
-      const listos = new Set((await db.diaListo.findMany({ select: { fecha: true } })).map((d) => d.fecha.getTime())); // las hojas ya "listas" no se tocan: ya pasaron por la aprobación
       const salidas = await db.salida.findMany({ where: { vehiculoId }, select: { id: true, fecha: true } });
       for (const sa of salidas) {
-        if (listos.has(sa.fecha.getTime())) continue;
         const c = costoVehiculoEnFecha(v, sa.fecha.toISOString().slice(0, 10));
         if (c !== null) await db.salida.update({ where: { id: sa.id }, data: { costoLogistica: conIvaLogistica(c) } });
       }
