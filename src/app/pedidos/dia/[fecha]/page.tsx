@@ -4,7 +4,7 @@ import { UbicarPedido } from "@/components/UbicarPedido";
 import { db } from "@/lib/db";
 import { aFecha, deFecha, diaMes, esFechaValida, diasDeSemana, finDeSemana, hoy, inicioSemana, nombreDia, sumarDias } from "@/lib/fechas";
 import { titulo } from "@/lib/mayusculas";
-import { porReparto, TOPE_COSTO_POR_PIZZA } from "@/lib/ruta";
+import { costoVehiculoEnFecha, porReparto, TOPE_COSTO_POR_PIZZA } from "@/lib/ruta";
 import { estadoDelDia } from "@/lib/dias";
 import { exigirOficina } from "@/lib/session";
 import { aFila, clientesConDeuda, incluirPedido } from "../../filas";
@@ -92,7 +92,7 @@ export default async function HojaDelDia({ params }: { params: Promise<{ fecha: 
           titulo={`Hoja de ruta · ${nombreDia(fecha)} ${diaMes(fecha)}`}
           fecha={fecha}
           filasIniciales={filas}
-          salidas={salidas.map((s) => ({ id: s.id, nombre: titulo(s.vehiculo.nombre), patente: s.vehiculo.patente ?? "", capacidad: s.vehiculo.capacidad, repartidorId: s.repartidorId ?? "", costo: s.costoLogistica !== null ? String(Number(s.costoLogistica)) : "", costoFijo: s.vehiculo.costoLogistico !== null }))}
+          salidas={salidas.map((s) => ({ id: s.id, nombre: titulo(s.vehiculo.nombre), patente: s.vehiculo.patente ?? "", capacidad: s.vehiculo.capacidad, repartidorId: s.repartidorId ?? "", costo: s.costoLogistica !== null ? String(Number(s.costoLogistica)) : "", costoFijo: costoVehiculoEnFecha(s.vehiculo, fecha) !== null }))}
           vehiculosLibres={vehiculos.filter((v) => !salen.has(v.id)).map((v) => ({ id: v.id, nombre: titulo(v.nombre) }))}
           repartidores={repartidores.map((r) => ({ id: r.id, nombre: r.nombre }))}
           diasSemana={diasSemana}

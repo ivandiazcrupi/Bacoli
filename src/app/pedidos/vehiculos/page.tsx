@@ -2,7 +2,7 @@ import { Cabecera } from "@/components/Cabecera";
 import { db } from "@/lib/db";
 import { exigirOficina } from "@/lib/session";
 import { CONTENEDOR_PEDIDOS, EncabezadoPedidos } from "../Encabezado";
-import { TOPE_COSTO_POR_PIZZA } from "@/lib/ruta";
+import { TOPE_COSTO_POR_PIZZA, costosPorDiaDe } from "@/lib/ruta";
 import { CostoLogisticoUnidad } from "./CostoLogisticoUnidad";
 import { EncabezadoVehiculos, FilaVehiculo } from "./FilaVehiculo";
 import { ListaVehiculos } from "./ListaVehiculos";
@@ -25,7 +25,7 @@ export default async function Vehiculos() {
         <CostoLogisticoUnidad inicial={empresa?.costoLogisticoUnidad ? String(Number(empresa.costoLogisticoUnidad)) : ""} porDefecto={TOPE_COSTO_POR_PIZZA} />
         <div className="overflow-hidden rounded-xl border-2 border-stone-300 bg-white shadow-sm">
           <EncabezadoVehiculos verCosto />
-          <ListaVehiculos vehiculos={vehiculos.map((v) => ({ id: v.id, nombre: v.nombre, patente: v.patente ?? "", capacidad: v.capacidad?.toString() ?? "", costo: v.costoLogistico ? String(Number(v.costoLogistico)) : "", activo: v.activo }))} />
+          <ListaVehiculos vehiculos={vehiculos.map((v) => ({ id: v.id, nombre: v.nombre, costosPorDia: costosPorDiaDe(v.costosPorDia), capacidad: v.capacidad?.toString() ?? "", costo: v.costoLogistico ? String(Number(v.costoLogistico)) : "", activo: v.activo }))} />
           <FilaVehiculo verCosto />
         </div>
       </main>

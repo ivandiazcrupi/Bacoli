@@ -1,8 +1,9 @@
 "use server";
 
-import { conIvaLogistica } from "@/lib/ruta";
+import { conIvaLogistica, costoVehiculoEnFecha, DIAS_COSTO } from "@/lib/ruta";
 import { revalidatePath } from "next/cache";
 import { sincronizarCuentaPedido } from "@/lib/cuenta";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { aFecha, esFechaValida, hoy } from "@/lib/fechas";
 import { mayus, titulo } from "@/lib/mayusculas";
@@ -20,7 +21,6 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
   const valores = valoresDe(formData);
   const nombre = titulo(String(formData.get("nombre") ?? "").replace(/\s+/g, " ").trim()); // "Camioneta 1": minúscula con la primera letra de cada palabra en mayúscula
   if (nombre.length < 2) return { error: "Falta el nombre del vehículo.", valores };
-  const patente = mayus(String(formData.get("patente") ?? "")) || null;
   const textoCapacidad = String(formData.get("capacidad") ?? "").replace(/\D/g, "");
   const capacidad = textoCapacidad ? Number(textoCapacidad) : null;
   if (capacidad !== null && capacidad < 1) return { error: "La capacidad tiene que ser mayor a 0 (o dejarla vacía = sin tope).", valores };
@@ -29,15 +29,39 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
   const textoCosto = formData.has("costo") ? String(formData.get("costo") ?? "").trim() : undefined;
   const costo = textoCosto === undefined ? undefined : textoCosto ? leerMonto(textoCosto) : null;
   if (costo !== undefined && textoCosto && (costo === null || costo < 0)) return { error: "El costo de logística tiene que ser un monto válido (o dejarlo vacío para cargarlo a mano cada día).", valores };
-  const datosCosto = costo === undefined ? {} : { costoLogistico: costo };
+  // Costos propios de ciertos días de la semana (ej. miércoles y jueves); vacío = ese día usa el costo de siempre.
+  let costosPorDia: Record<string, number> | undefined;
+  if (formData.has("costo")) {
+    costosPorDia = {};
+    for (const d of DIAS_COSTO) {
+      const t = String(formData.get(`dia_${d.n}`) ?? "").trim();
+      if (!t) continue;
+      const m = leerMonto(t);
+      if (m === null || m < 0) return { error: `El costo del ${d.largo.toLowerCase()} tiene que ser un monto válido (o dejarlo vacío).`, valores };
+      costosPorDia[String(d.n)] = m;
+    }
+  }
+  const datosCosto = {
+    ...(costo === undefined ? {} : { costoLogistico: costo }),
+    ...(costosPorDia === undefined ? {} : { costosPorDia: Object.keys(costosPorDia).length ? costosPorDia : Prisma.DbNull }),
+  };
 
   if (vehiculoId) {
-    await db.vehiculo.update({ where: { id: vehiculoId }, data: { nombre, patente, capacidad, ...datosCosto } });
+    await db.vehiculo.update({ where: { id: vehiculoId }, data: { nombre, capacidad, ...datosCosto } });
     // Al cambiar el costo del vehículo se aplica directo a TODAS sus hojas de ruta (también las anteriores): la hoja recalcula el costo por unidad.
-    if (costo !== undefined && costo !== null) await db.salida.updateMany({ where: { vehiculoId, fecha: { notIn: (await db.diaListo.findMany({ select: { fecha: true } })).map((d) => d.fecha) } }, data: { costoLogistica: conIvaLogistica(costo) } }); // las hojas ya "listas" no se tocan: ya pasaron por la aprobación
+    if (formData.has("costo")) {
+      const v = (await db.vehiculo.findUnique({ where: { id: vehiculoId }, select: { costoLogistico: true, costosPorDia: true } }))!;
+      const listos = new Set((await db.diaListo.findMany({ select: { fecha: true } })).map((d) => d.fecha.getTime())); // las hojas ya "listas" no se tocan: ya pasaron por la aprobación
+      const salidas = await db.salida.findMany({ where: { vehiculoId }, select: { id: true, fecha: true } });
+      for (const sa of salidas) {
+        if (listos.has(sa.fecha.getTime())) continue;
+        const c = costoVehiculoEnFecha(v, sa.fecha.toISOString().slice(0, 10));
+        if (c !== null) await db.salida.update({ where: { id: sa.id }, data: { costoLogistica: conIvaLogistica(c) } });
+      }
+    }
   } else {
     const ultimo = await db.vehiculo.aggregate({ _max: { orden: true } });
-    await db.vehiculo.create({ data: { nombre, patente, capacidad, ...datosCosto, orden: (ultimo._max.orden ?? -1) + 1 } });
+    await db.vehiculo.create({ data: { nombre, capacidad, ...datosCosto, orden: (ultimo._max.orden ?? -1) + 1 } });
   }
   refrescar();
   return { ok: vehiculoId ? "Vehículo guardado." : "Vehículo agregado." };
@@ -87,7 +111,7 @@ export async function agregarSalida(fecha: string, vehiculoId: string, repartido
   if (!vehiculo || !vehiculo.activo) return { ok: false, error: "Ese vehículo no está disponible." };
   if (await db.salida.findUnique({ where: { fecha_vehiculoId: { fecha: aFecha(fecha), vehiculoId } } })) return { ok: false, error: "Ese vehículo ya sale ese día." };
   const ultimo = await db.salida.aggregate({ where: { fecha: aFecha(fecha) }, _max: { orden: true } });
-  await db.salida.create({ data: { fecha: aFecha(fecha), vehiculoId, repartidorId: repartidorId || null, costoLogistica: vehiculo.costoLogistico === null ? null : conIvaLogistica(Number(vehiculo.costoLogistico)), orden: (ultimo._max.orden ?? -1) + 1 } });
+  await db.salida.create({ data: { fecha: aFecha(fecha), vehiculoId, repartidorId: repartidorId || null, costoLogistica: (() => { const c = costoVehiculoEnFecha(vehiculo, fecha); return c === null ? null : conIvaLogistica(c); })(), orden: (ultimo._max.orden ?? -1) + 1 } });
   refrescar();
   return { ok: true };
 }
@@ -134,9 +158,9 @@ export async function guardarCostoLogistica(salidaId: string, texto: string): Pr
   await exigirOficina();
   const costo = texto.trim() ? leerMonto(texto) : null;
   if (texto.trim() && (costo === null || costo < 0)) return { ok: false, error: "El costo tiene que ser un monto válido." };
-  const salida = await db.salida.findUnique({ where: { id: salidaId }, include: { vehiculo: { select: { costoLogistico: true } } } });
+  const salida = await db.salida.findUnique({ where: { id: salidaId }, include: { vehiculo: { select: { costoLogistico: true, costosPorDia: true } } } });
   if (!salida) return { ok: false, error: "Ese vehículo ya no está en el día." };
-  if (salida.vehiculo.costoLogistico !== null) return { ok: false, error: "El costo de este vehículo viene de Vehículos y no se cambia desde la hoja de ruta." };
+  if (costoVehiculoEnFecha(salida.vehiculo, salida.fecha.toISOString().slice(0, 10)) !== null) return { ok: false, error: "El costo de este vehículo viene de Vehículos y no se cambia desde la hoja de ruta." };
   if (await db.diaCerrado.findUnique({ where: { fecha: salida.fecha } })) return { ok: false, error: "El día está cerrado." };
   if (salida.costoLogistica !== null && (await db.diaListo.findUnique({ where: { fecha: salida.fecha } }))) return { ok: false, error: "La hoja está lista: para cambiar el costo hay que volver a armarla." };
   await db.salida.update({ where: { id: salidaId }, data: { costoLogistica: costo } });
@@ -237,7 +261,7 @@ export async function cambiarVehiculoSalida(salidaId: string, vehiculoId: string
   if (!vehiculo || !vehiculo.activo || vehiculo.eliminado) return { ok: false, error: "Ese vehículo no está disponible." };
   if (vehiculo.id === salida.vehiculoId) return { ok: true };
   if (await db.salida.findFirst({ where: { fecha: salida.fecha, vehiculoId } })) return { ok: false, error: "Ese vehículo ya sale ese día." };
-  await db.salida.update({ where: { id: salidaId }, data: { vehiculoId, costoLogistica: vehiculo.costoLogistico === null ? null : conIvaLogistica(Number(vehiculo.costoLogistico)) } });
+  await db.salida.update({ where: { id: salidaId }, data: { vehiculoId, costoLogistica: (() => { const c = costoVehiculoEnFecha(vehiculo, salida.fecha.toISOString().slice(0, 10)); return c === null ? null : conIvaLogistica(c); })() } });
   refrescar();
   return { ok: true };
 }

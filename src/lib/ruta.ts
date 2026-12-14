@@ -154,6 +154,36 @@ export function conIvaLogistica(costo: number) {
   return Math.round(costo * (1 + IVA_LOGISTICA / 100) * 100) / 100;
 }
 
+/** Días de la semana en que se puede cargar un costo propio (n = getUTCDay: 1 lunes … 6 sábado), en el orden de la semana de BACOLI (martes a lunes). */
+export const DIAS_COSTO = [
+  { n: 2, corto: "Mar", largo: "Martes" },
+  { n: 3, corto: "Mié", largo: "Miércoles" },
+  { n: 4, corto: "Jue", largo: "Jueves" },
+  { n: 5, corto: "Vie", largo: "Viernes" },
+  { n: 6, corto: "Sáb", largo: "Sábado" },
+  { n: 1, corto: "Lun", largo: "Lunes" },
+];
+
+/** Lee el campo `costosPorDia` de un vehículo ({"3": 130000}) y devuelve solo los valores válidos. */
+export function costosPorDiaDe(json: unknown): Record<string, number> {
+  const r: Record<string, number> = {};
+  if (json && typeof json === "object" && !Array.isArray(json)) {
+    for (const [k, v] of Object.entries(json as Record<string, unknown>)) {
+      const n = Number(v);
+      if (/^[0-6]$/.test(k) && v !== null && v !== "" && Number.isFinite(n) && n >= 0) r[k] = n;
+    }
+  }
+  return r;
+}
+
+/** Costo (SIN IVA) de un vehículo en una fecha AAAA-MM-DD: el propio de ese día de la semana si lo tiene; si no, el de siempre; si no hay ninguno, null (se carga a mano). */
+export function costoVehiculoEnFecha(v: { costoLogistico: unknown; costosPorDia?: unknown }, fecha: string): number | null {
+  const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();
+  const propio = costosPorDiaDe(v.costosPorDia)[String(dia)];
+  if (propio !== undefined) return propio;
+  return v.costoLogistico === null || v.costoLogistico === undefined ? null : Number(v.costoLogistico);
+}
+
 /**
  * Productos "de afuera" de un grupo de pedidos: todo lo que NO es pizza, prepizza ni focaccia (latas, fideos, accesorios, pizzeta…), juntando
  * los iguales y sumando lo cobrado más lo sin cargo. No incluye el envío ni los combos (el combo cuenta como prepizza).
