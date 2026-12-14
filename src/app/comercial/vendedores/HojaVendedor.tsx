@@ -1,7 +1,8 @@
 import { formatoPesos } from "@/lib/numeros";
 import { num } from "@/lib/ruta";
-import { type FilaVendedor, nombreMes, resumenDe } from "@/lib/vendedores";
+import { comisionPorCliente, type FilaVendedor, nombreMes, resumenDe } from "@/lib/vendedores";
 import { SinDatos } from "../estadisticas/Graficos";
+import { TablaComisionClientes } from "./TablaComisionClientes";
 import { TablaPedidosVendedor } from "./TablaPedidosVendedor";
 
 // La hoja de un vendedor: cómo viene el mes (resumen ordenado), sus 5 mejores clientes, dos gráficos y cada pedido como una cuenta corriente.
@@ -75,6 +76,16 @@ export function HojaVendedor({ nombre, pct, mes, filas, anteriores, comision = t
         </ol>
       </section>
 
+      {/* Comisión cliente por cliente: para chequear de dónde sale cada peso (se ordena y se busca) */}
+      {comision && (
+        <section className="overflow-hidden rounded-xl border border-stone-300 bg-white">
+          <header className="flex items-baseline justify-between gap-3 border-b border-stone-200 bg-stone-100 px-5 py-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-stone-600">Comisión por cliente</h2>
+            <span className="text-[12px] text-stone-500">{nombreMes(mes)} · pedidos entregados, sin IVA{pct ? ` · ${String(pct).replace(".", ",")}%` : ""}</span>
+          </header>
+          <TablaComisionClientes filas={comisionPorCliente(filas, pct)} pct={pct} />
+        </section>
+      )}
 
       {conTabla && <TablaPedidosVendedor filas={filas} pct={pct} comision={comision} modo={modo} />}
     </div>

@@ -110,3 +110,28 @@ export function resumenDe(filas: FilaVendedor[], pct: number) {
     sinPagar: ent.filter((x) => !x.pagado).length,
   };
 }
+
+/**
+ * Letra de cada vendedor para marcar sus clientes en la lista (M = Miguel, S, A, D…). Si dos vendedores empiezan igual se usan
+ * dos letras para que no se confundan. Los clientes de la fábrica (sin vendedor) no llevan letra.
+ */
+export function letrasDeVendedores(vs: { id: string; nombre: string }[]): Record<string, string> {
+  const base = (n: string, largo: number) => n.normalize("NFD").replace(/[^A-Za-z]/g, "").slice(0, largo).toUpperCase() || "?";
+  const cuenta = new Map<string, number>();
+  for (const v of vs) cuenta.set(base(v.nombre, 1), (cuenta.get(base(v.nombre, 1)) ?? 0) + 1);
+  return Object.fromEntries(vs.map((v) => [v.id, base(v.nombre, (cuenta.get(base(v.nombre, 1)) ?? 0) > 1 ? 2 : 1)]));
+}
+
+export type ComisionCliente = { clienteId: string; nombre: string; pedidos: number; unidades: number; neto: number; comision: number };
+
+/** Lo que cada cliente aportó a la comisión de un vendedor en el período (solo pedidos ENTREGADOS, sin IVA), de mayor a menor. */
+export function comisionPorCliente(filas: FilaVendedor[], pct: number): ComisionCliente[] {
+  const m = new Map<string, ComisionCliente>();
+  for (const x of filas) {
+    if (x.estado !== "ENTREGADO") continue;
+    const c = m.get(x.clienteId) ?? { clienteId: x.clienteId, nombre: x.cliente, pedidos: 0, unidades: 0, neto: 0, comision: 0 };
+    c.pedidos += 1; c.unidades += x.unidades; c.neto += x.neto; c.comision = (c.neto * pct) / 100;
+    m.set(x.clienteId, c);
+  }
+  return [...m.values()].sort((a, b) => b.neto - a.neto || a.nombre.localeCompare(b.nombre, "es"));
+}

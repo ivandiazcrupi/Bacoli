@@ -5,6 +5,7 @@ import { FiltrosClientes } from "./FiltrosClientes";
 import { ListaClientes } from "./ListaClientes";
 import { filtroClientes } from "./consulta";
 import { exigirOficina } from "@/lib/session";
+import { letrasDeVendedores } from "@/lib/vendedores";
 
 export default async function Clientes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const usuario = await exigirOficina();
@@ -12,7 +13,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
 
   const where = filtroClientes({ q, zona, estado });
 
-  const [clientes, zonas] = await Promise.all([
+  const [clientes, zonas, vendedores] = await Promise.all([
     // Todos los clientes, por orden alfabético del nombre del comercio (sin límite).
     db.cliente.findMany({
       where,
@@ -20,7 +21,11 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
       include: { puntos: { where: zona ? { zonaId: zona } : undefined, include: { zona: true }, orderBy: [{ barrio: "asc" }, { direccion: "asc" }] } },
     }),
     db.zona.findMany({ orderBy: { orden: "asc" } }),
+    db.vendedor.findMany({ select: { id: true, nombre: true, activo: true }, orderBy: { creadoEn: "asc" } }),
   ]);
+  // Letra de cada vendedor para marcar sus clientes: (M) (S) (A) (D). Sin letra = cliente de la fábrica.
+  const letras = letrasDeVendedores(vendedores);
+  const nombres = Object.fromEntries(vendedores.map((v) => [v.id, v.nombre]));
 
   // Cuántos puntos de entrega hay entre los clientes que se ven (un cliente puede tener varios).
   const totalPuntos = clientes.reduce((n, c) => n + c.puntos.length, 0);
@@ -46,10 +51,16 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
           {inactivos > 0 && <> · {totalPuntos - inactivos} activas y {inactivos} desactivadas</>}
         </p>
 
+        {vendedores.length > 0 && (
+          <p className="text-xs text-stone-500">
+            Vendedor de cada cliente: {vendedores.map((v) => <span key={v.id} className="mr-3"><b className="text-stone-700">({letras[v.id]})</b> {v.nombre}</span>)}· sin letra = de la fábrica
+          </p>
+        )}
+
         {clientes.length === 0 ? (
           <p className="rounded-lg border border-dashed border-stone-300 p-4 text-stone-600">No hay clientes con esos filtros.</p>
         ) : (
-          <ListaClientes clientes={clientes} />
+          <ListaClientes clientes={clientes} letras={letras} vendedores={nombres} />
         )}
       </main>
     </>

@@ -144,21 +144,29 @@ export function AsignarClientes({ vendedorId, nombre, activo, clientes, propios 
   const [q, setQ] = useState("");
   const [tildados, setTildados] = useState<Set<string>>(new Set(propios));
   const visibles = useMemo(() => { const w = q.trim().toLowerCase().split(/\s+/).filter(Boolean); return clientes.filter((c) => w.every((x) => c.nombre.toLowerCase().includes(x))); }, [clientes, q]);
+  const quitados = propios.filter((id) => !tildados.has(id)).length;
   const alternar = (id: string) => setTildados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <>
       <button type="button" disabled={!activo} onClick={() => dialogo.current?.showModal()} className={`${primario} px-8`}>Asignar clientes</button>
       <dialog ref={dialogo} className="m-auto w-[min(34rem,92vw)] rounded-2xl border border-stone-300 bg-white p-0 shadow-xl backdrop:bg-stone-900/40">
-        <form action={enviar} className="flex max-h-[85vh] flex-col">
+        <form
+          action={enviar}
+          onSubmit={(e) => { if (quitados > 0 && !window.confirm(`Vas a QUITAR ${quitados} ${quitados === 1 ? "cliente" : "clientes"} de ${nombre} (quedan sin vendedor). ¿Seguro?`)) e.preventDefault(); }}
+          className="flex max-h-[85vh] flex-col"
+        >
+          {/* Los tildados se mandan siempre (aunque la búsqueda los esconda): antes, lo que no se veía se tomaba como "destildado" y se quitaba. */}
+          {[...tildados].map((id) => <input key={id} type="hidden" name="clienteId" value={id} />)}
           <div className="space-y-3 border-b border-stone-200 p-6">
             <h2 className="text-lg font-semibold">Clientes de {nombre}</h2>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente…" className={estiloCampo} />
             <p className="text-sm text-stone-500">{tildados.size} {tildados.size === 1 ? "cliente tildado" : "clientes tildados"}. Los que destildás quedan sin vendedor.</p>
+            {quitados > 0 && <p className="text-sm font-semibold text-rojo-700">Ojo: vas a quitar {quitados} {quitados === 1 ? "cliente" : "clientes"} de {nombre}.</p>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
             {visibles.slice(0, 400).map((c) => (
               <label key={c.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[15px] hover:bg-stone-50">
-                <input type="checkbox" name="clienteId" value={c.id} checked={tildados.has(c.id)} onChange={() => alternar(c.id)} className="h-4 w-4" />
+                <input type="checkbox" checked={tildados.has(c.id)} onChange={() => alternar(c.id)} className="h-4 w-4" />
                 <span className="flex-1">{c.nombre}</span>
                 {c.de && <span className="text-xs text-stone-400">de {c.de}</span>}
               </label>

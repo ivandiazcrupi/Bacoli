@@ -183,3 +183,27 @@ export async function importarComisionista(comisionista: string, nuevoNombre?: s
   refrescar();
   return { ok: `${nombre}: ${n} ${n === 1 ? "cliente" : "clientes"}.` };
 }
+
+/**
+ * Deshace un cambio de clientes entre vendedores (varios clientes juntos): cada cliente vuelve al vendedor que tenía antes y el cambio
+ * queda marcado como deshecho (no se borra), así las comisiones vuelven a contar como si no hubiera pasado. Solo se deshace un cliente si
+ * todavía sigue como lo dejó ese cambio (si después se lo volvió a mover, se saltea).
+ */
+export async function deshacerCambioClientes(ids: string[]): Promise<EstadoVend> {
+  const u = await exigirAcceso();
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 2000) return { error: "No hay nada para deshacer." };
+  const regs = await db.asignacionVendedor.findMany({ where: { id: { in: ids.map(String) }, estado: "APROBADA" } });
+  const vendedoresExisten = new Set((await db.vendedor.findMany({ select: { id: true } })).map((v) => v.id));
+  let hechos = 0, salteados = 0;
+  for (const r of regs) {
+    const c = await db.cliente.findUnique({ where: { id: r.clienteId }, select: { vendedorId: true } });
+    if (!c || (c.vendedorId ?? null) !== (r.vendedorId ?? null) || (r.anteriorId && !vendedoresExisten.has(r.anteriorId))) { salteados++; continue; }
+    await db.$transaction([
+      db.cliente.update({ where: { id: r.clienteId }, data: { vendedorId: r.anteriorId ?? null } }),
+      db.asignacionVendedor.update({ where: { id: r.id }, data: { estado: "RECHAZADA", resueltoPor: u.id, resueltoEn: new Date() } }),
+    ]);
+    hechos++;
+  }
+  refrescar();
+  return { ok: `Listo: ${hechos} ${hechos === 1 ? "cliente volvió" : "clientes volvieron"} a como estaban.${salteados ? ` ${salteados} no se tocaron (ya habían cambiado de nuevo).` : ""}` };
+}
