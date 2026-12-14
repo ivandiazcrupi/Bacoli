@@ -176,6 +176,12 @@ export function costosPorDiaDe(json: unknown): Record<string, number> {
   return r;
 }
 
+/** ¿Puede salir ese día? Si el vehículo tiene costos cargados, solo sale los días que tienen costo (un día vacío = no sale). Sin ningún costo cargado (ej. "Mostrador") sale cualquier día y el costo se carga a mano. */
+export function puedeSalirEnFecha(v: { costoLogistico: unknown; costosPorDia?: unknown }, fecha: string): boolean {
+  const tiene = (v.costoLogistico !== null && v.costoLogistico !== undefined) || Object.keys(costosPorDiaDe(v.costosPorDia)).length > 0;
+  return !tiene || costoVehiculoEnFecha(v, fecha) !== null;
+}
+
 /** Costo (SIN IVA) de un vehículo en una fecha AAAA-MM-DD: el propio de ese día de la semana si lo tiene; si no, el de siempre; si no hay ninguno, null (se carga a mano). */
 export function costoVehiculoEnFecha(v: { costoLogistico: unknown; costosPorDia?: unknown }, fecha: string): number | null {
   const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();

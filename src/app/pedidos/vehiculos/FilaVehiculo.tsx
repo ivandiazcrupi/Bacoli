@@ -48,14 +48,14 @@ export function FilaVehiculo({ vehiculo, verCosto }: { vehiculo?: DatosVehiculo;
         {verCosto && (
           <>
             <input type="hidden" name="porDia" value="1" />
-            <details open className="order-last col-span-full rounded-md border border-stone-300 bg-white/60 px-3 py-2">
+            <details className="order-last col-span-full rounded-md border border-stone-300 bg-white/60 px-3 py-2">
               <summary className="cursor-pointer text-sm font-semibold text-stone-700">
                 Costo de logística por día{" "}
                 <span className="font-normal text-stone-500">
                   {propios.length === 0 ? "· sin cargar" : `· ${propios.map((d) => `${d.corto} ${formatoPesos(leerMonto(porDia[String(d.n)]) ?? 0)}`).join(" · ")}`}
                 </span>
               </summary>
-              <p className="mt-2 text-xs text-stone-600">Escribí el costo de cada día SIN IVA (abajo de cada casillero se ve con el IVA 21%). Un día vacío = se carga a mano en la hoja de ruta cuando sale esa camioneta.</p>
+              <p className="mt-2 text-xs text-stone-600">Escribí el costo de cada día SIN IVA (abajo de cada casillero se ve con el IVA 21%). Un día vacío = esa camioneta no sale ese día.</p>
               <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {DIAS_COSTO.map((d) => (
                   <label key={d.n} className="min-w-0">
