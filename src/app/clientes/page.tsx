@@ -13,16 +13,18 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
 
   const where = filtroClientes({ q, zona, estado });
 
-  const [clientes, zonas, vendedores] = await Promise.all([
+  const [todosLosClientes, zonas, vendedores] = await Promise.all([
     // Todos los clientes, por orden alfabético del nombre del comercio (sin límite).
     db.cliente.findMany({
       where,
       orderBy: { nombre: "asc" },
-      include: { puntos: { where: zona ? { zonaId: zona } : undefined, include: { zona: true }, orderBy: [{ barrio: "asc" }, { direccion: "asc" }] } },
+      include: { puntos: { where: { ...(zona ? { zonaId: zona } : {}), ...(estado === "activos" ? { activo: true } : {}) }, include: { zona: true }, orderBy: [{ barrio: "asc" }, { direccion: "asc" }] } },
     }),
     db.zona.findMany({ orderBy: { orden: "asc" } }),
     db.vendedor.findMany({ select: { id: true, nombre: true, activo: true }, orderBy: { creadoEn: "asc" } }),
   ]);
+  // Con "Activos" no se muestran clientes cuyas sucursales están todas desactivadas.
+  const clientes = estado === "activos" ? todosLosClientes.filter((c) => c.puntos.length > 0) : todosLosClientes;
   // Letra de cada vendedor para marcar sus clientes: (M) (S) (A) (D). Sin letra = cliente de la fábrica.
   const letras = letrasDeVendedores(vendedores);
   const nombres = Object.fromEntries(vendedores.map((v) => [v.id, v.nombre]));

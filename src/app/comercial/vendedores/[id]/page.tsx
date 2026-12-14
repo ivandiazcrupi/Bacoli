@@ -10,6 +10,7 @@ import { CONTENEDOR_PEDIDOS } from "../../../pedidos/Encabezado";
 import { ComisionesIva } from "../ComisionesIva";
 import { TopClientes, type TopCliente } from "../TopClientes";
 import { ClientesDelVendedor } from "../ClientesDelVendedor";
+import { ContarDesde } from "../ContarDesde";
 import { EncabezadoFicha } from "../EncabezadoFicha";
 import { TablaPedidosVendedor } from "../TablaPedidosVendedor";
 
@@ -98,6 +99,7 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
         <details className="group rounded-xl border border-stone-300 bg-white">
           <summary className="cursor-pointer select-none px-6 py-4 text-[15px] font-semibold text-stone-700 hover:text-stone-900">Administrar sus clientes ({suyos.length}) · agregar y quitar</summary>
           <div className="border-t border-stone-200 p-5">
+            <div className="mb-5"><ContarDesde vendedorId={id} nombre={vendedor.nombre} sugerida={`${mesAnterior(hoy().slice(0, 7))}-01`} maxima={hoy()} /></div>
             <ClientesDelVendedor vendedorId={id} nombre={vendedor.nombre} activo={vendedor.activo} desdeInicial={desdeInicial} clientes={clientes} candidatos={candidatos} />
           </div>
         </details>

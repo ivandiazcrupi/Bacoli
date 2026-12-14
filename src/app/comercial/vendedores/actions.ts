@@ -228,3 +228,33 @@ export async function moverClientes(clienteIds: string[], vendedorId: string, de
   if (n === 0) return { ok: "No había cambios." };
   return { ok: `${n} ${n === 1 ? "cliente pasó" : "clientes pasaron"} a ${nombre}.`, registros };
 }
+
+/**
+ * Hace que los clientes que HOY tiene un vendedor cuenten para él desde una fecha anterior (ej. el 1/11), para que sus comisiones de ese
+ * período no queden en la fábrica. Se saltean los clientes que en ese tiempo ya tuvieron OTRO vendedor (ej. los que eran de Diego) y los que
+ * ya cuentan desde esa fecha. Cada cambio queda anotado y se puede deshacer con "Deshacer".
+ */
+export async function contarDesde(vendedorId: string, desde: string): Promise<{ ok?: string; error?: string; registros?: string[] }> {
+  const u = await exigirAcceso();
+  if (!esFechaValida(desde) || desde > hoy()) return { error: "La fecha no es válida (no puede ser futura)." };
+  const v = await db.vendedor.findUnique({ where: { id: vendedorId }, select: { nombre: true } });
+  if (!v) return { error: "No encontré al vendedor." };
+  const clientes = await db.cliente.findMany({ where: { vendedorId }, select: { id: true } });
+  const cambios = await db.asignacionVendedor.findMany({ where: { clienteId: { in: clientes.map((c) => c.id) }, estado: "APROBADA" } });
+  const porCliente = new Map<string, typeof cambios>();
+  for (const c of cambios) porCliente.set(c.clienteId, [...(porCliente.get(c.clienteId) ?? []), c]);
+  const registros: string[] = [];
+  let otro = 0, yaCuenta = 0;
+  for (const c of clientes) {
+    const hist = porCliente.get(c.id) ?? [];
+    if (hist.some((h) => (h.vendedorId && h.vendedorId !== vendedorId) || (h.anteriorId && h.anteriorId !== vendedorId))) { otro++; continue; }
+    if (hist.some((h) => h.vendedorId === vendedorId && h.desde && h.desde <= desde)) { yaCuenta++; continue; }
+    const r = await db.asignacionVendedor.create({ data: { clienteId: c.id, vendedorId, anteriorId: null, desde, propuestoPor: u.id, resueltoPor: u.id, resueltoEn: new Date(), estado: "APROBADA" } });
+    registros.push(r.id);
+  }
+  refrescar(`/comercial/vendedores/${vendedorId}`);
+  const partes = [`${registros.length} ${registros.length === 1 ? "cliente cuenta" : "clientes cuentan"} para ${v.nombre} desde el ${desde.split("-").reverse().join("/")}`];
+  if (otro) partes.push(`${otro} se saltearon porque antes tuvieron otro vendedor`);
+  if (yaCuenta) partes.push(`${yaCuenta} ya contaban desde esa fecha`);
+  return { ok: partes.join(" · ") + ".", registros };
+}
