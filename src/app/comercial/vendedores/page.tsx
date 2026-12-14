@@ -8,7 +8,6 @@ import { filasDelPeriodo, letrasDeVendedores, mesAnterior, mesSiguiente, nombreM
 import { CONTENEDOR_PEDIDOS } from "../../pedidos/Encabezado";
 import { EncabezadoComercial } from "../EncabezadoComercial";
 import { PantallaBloqueada } from "./Bloqueo";
-import { BotonImportar } from "./Formularios";
 import { TopClientes, type TopCliente } from "./TopClientes";
 import { TablaResumen, type ResumenVendedor } from "./TablaResumen";
 
@@ -22,22 +21,10 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
   const actual = hoy().slice(0, 7);
   const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) && esFechaValida(`${mesParam}-01`) ? mesParam : actual;
 
-  const [vendedores, filasMes, conComisionista] = await Promise.all([
+  const [vendedores, filasMes] = await Promise.all([
     db.vendedor.findMany({ orderBy: [{ activo: "desc" }, { creadoEn: "asc" }], include: { _count: { select: { clientes: true } } } }),
     filasDelPeriodo(`${mes}-01`, `${mesSiguiente(mes)}-01`),
-    db.cliente.findMany({ where: { comisionista: { not: null }, vendedorId: null }, select: { comisionista: true, comisionPct: true } }),
   ]);
-
-  // Comisionistas que estaban escritos en las fichas de los clientes y todavía no son vendedores.
-  const yaVendedor = new Set(vendedores.map((v) => v.nombre.trim().toLowerCase()));
-  const grupos = new Map<string, { nombre: string; clientes: number; pct: number }>();
-  for (const c of conComisionista) {
-    const nombre = (c.comisionista ?? "").trim();
-    if (!nombre || yaVendedor.has(nombre.toLowerCase())) continue;
-    const g = grupos.get(nombre.toLowerCase()) ?? { nombre, clientes: 0, pct: 0 };
-    g.clientes += 1; g.pct = Math.max(g.pct, Number(c.comisionPct ?? 0));
-    grupos.set(nombre.toLowerCase(), g);
-  }
 
   const letras = letrasDeVendedores(vendedores);
   const fabricaClientes = await db.cliente.count({ where: { vendedorId: null, activo: true } });
@@ -75,7 +62,6 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
           }
         />
 
-        {[...grupos.values()].map((g) => <BotonImportar key={g.nombre} comisionista={g.nombre} clientes={g.clientes} pct={g.pct ? String(g.pct).replace(".", ",") : ""} />)}
 
         {vendedores.length > 0 ? (
           <>
