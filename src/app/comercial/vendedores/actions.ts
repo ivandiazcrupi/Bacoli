@@ -8,6 +8,7 @@ import { esFechaValida, hoy } from "@/lib/fechas";
 import { titulo } from "@/lib/mayusculas";
 import { leerMonto } from "@/lib/numeros";
 import { exigirOficina } from "@/lib/session";
+import { vendedorEn } from "@/lib/vendedores";
 
 export type EstadoVend = { ok?: string; error?: string } | undefined;
 
@@ -244,17 +245,24 @@ export async function contarDesde(vendedorId: string, desde: string, incluirOtro
   const porCliente = new Map<string, typeof cambios>();
   for (const c of cambios) porCliente.set(c.clienteId, [...(porCliente.get(c.clienteId) ?? []), c]);
   const registros: string[] = [];
-  let otro = 0, yaCuenta = 0;
+  let otro = 0, yaCuenta = 0, contados = 0;
   const saltados: string[] = [];
   for (const c of clientes) {
-    const hist = porCliente.get(c.id) ?? [];
+    const hist = [...(porCliente.get(c.id) ?? [])].sort((a, b) => (a.resueltoEn?.getTime() ?? 0) - (b.resueltoEn?.getTime() ?? 0));
     if (hist.some((h) => (h.vendedorId && h.vendedorId !== vendedorId) || (h.anteriorId && h.anteriorId !== vendedorId)) && !incluirOtros) { otro++; saltados.push(c.nombre); continue; }
-    if (hist.some((h) => h.vendedorId === vendedorId && h.desde && h.desde <= desde)) { yaCuenta++; continue; }
-    const r = await db.asignacionVendedor.create({ data: { clienteId: c.id, vendedorId, anteriorId: null, desde, propuestoPor: u.id, resueltoPor: u.id, resueltoEn: new Date(), estado: "APROBADA" } });
-    registros.push(r.id);
+    // Fechas en las que hay que asegurar que cuente para este vendedor: la elegida y cada cambio posterior (que podría devolverlo a otro).
+    const dia = (h: (typeof hist)[number]) => h.desde ?? (h.resueltoEn ? h.resueltoEn.toISOString().slice(0, 10) : desde);
+    const puntos = [...new Set([desde, ...hist.map(dia).filter((d) => d > desde)])];
+    const faltan = puntos.filter((d) => vendedorEn(hist, d, vendedorId) !== vendedorId);
+    if (faltan.length === 0) { yaCuenta++; continue; }
+    for (const d of faltan) {
+      const r = await db.asignacionVendedor.create({ data: { clienteId: c.id, vendedorId, anteriorId: null, desde: d, propuestoPor: u.id, resueltoPor: u.id, resueltoEn: new Date(), estado: "APROBADA" } });
+      registros.push(r.id);
+    }
+    contados++;
   }
   refrescar(`/comercial/vendedores/${vendedorId}`);
-  const partes = [`${registros.length} ${registros.length === 1 ? "cliente cuenta" : "clientes cuentan"} para ${v.nombre} desde el ${desde.split("-").reverse().join("/")}`];
+  const partes = [`${contados} ${contados === 1 ? "cliente cuenta" : "clientes cuentan"} para ${v.nombre} desde el ${desde.split("-").reverse().join("/")}`];
   if (otro) partes.push(`${otro} se saltearon porque antes tuvieron otro vendedor (${saltados.slice(0, 12).join(", ")}${saltados.length > 12 ? "…" : ""})`);
   if (yaCuenta) partes.push(`${yaCuenta} ya contaban desde esa fecha`);
   return { ok: partes.join(" · ") + ".", registros };
