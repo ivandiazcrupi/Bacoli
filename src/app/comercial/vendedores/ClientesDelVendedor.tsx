@@ -98,7 +98,7 @@ export function ClientesDelVendedor({ vendedorId, nombre, activo, desdeInicial, 
               <span className="text-center tabular-nums text-stone-600">{c.pedidos || "—"}</span>
               <span className={`text-center tabular-nums ${c.neto > 0 ? "text-stone-800" : "text-stone-300"}`}>{c.neto > 0 ? formatoPesos(c.neto) : "—"}</span>
               <span className={`text-center tabular-nums ${c.comision > 0 ? "font-semibold text-stone-900" : "text-stone-300"}`}>{c.comision > 0 ? formatoPesos(c.comision) : "—"}</span>
-              <button type="button" disabled={pendiente} onClick={() => mover(c.id, false)} title="Pasarlo a la fábrica (sin vendedor)" className="justify-self-end rounded-md border border-stone-300 px-2.5 py-1 text-[12px] font-medium text-stone-600 hover:border-rojo-700 hover:text-rojo-700 disabled:opacity-50">Quitar</button>
+              <button type="button" disabled={pendiente} onClick={() => { if (window.confirm(`¿Quitar a ${c.nombre} de este vendedor? Pasa a la fábrica y deja de sumar comisión desde la fecha elegida.`)) mover(c.id, false); }} title="Pasarlo a la fábrica (sin vendedor)" className="justify-self-end rounded-md border border-stone-300 px-2.5 py-1 text-[12px] font-medium text-stone-600 hover:border-rojo-700 hover:text-rojo-700 disabled:opacity-50">Quitar</button>
             </div>
           ))}
           {lista.length === 0 && <p className="px-5 py-8 text-center text-stone-500">{clientes.length === 0 ? "Todavía no tiene clientes. Con “+ Agregar cliente” sumás el primero." : "No hay clientes con ese nombre."}</p>}

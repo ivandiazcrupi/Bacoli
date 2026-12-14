@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { Cabecera } from "@/components/Cabecera";
-import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
 import { db } from "@/lib/db";
 import { esFechaValida, hoy } from "@/lib/fechas";
 import { exigirOficina } from "@/lib/session";
 import { filasDelPeriodo, letrasDeVendedores, mesAnterior, mesSiguiente, nombreMes, resumenDe } from "@/lib/vendedores";
 import { CONTENEDOR_PEDIDOS } from "../../pedidos/Encabezado";
 import { EncabezadoComercial } from "../EncabezadoComercial";
-import { PantallaBloqueada } from "./Bloqueo";
 import { TopClientes, type TopCliente } from "./TopClientes";
 import { TablaResumen, type ResumenVendedor } from "./TablaResumen";
 
@@ -16,7 +14,6 @@ const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white p
 // VENDEDORES: quién comisiona, cuánto vendió y cuánto le toca este mes. Se entra con la contraseña del apartado.
 export default async function Vendedores({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const usuario = await exigirOficina();
-  if (!(await vendedoresDesbloqueado())) return <PantallaBloqueada usuario={usuario} />;
   const { mes: mesParam } = await searchParams;
   const actual = hoy().slice(0, 7);
   const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) && esFechaValida(`${mesParam}-01`) ? mesParam : actual;

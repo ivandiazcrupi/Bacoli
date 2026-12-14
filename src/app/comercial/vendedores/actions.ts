@@ -11,11 +11,9 @@ import { exigirOficina } from "@/lib/session";
 
 export type EstadoVend = { ok?: string; error?: string } | undefined;
 
-/** Todo el apartado Vendedores (oficina) pide haber entrado con la contraseña; con ella, todos pueden hacer todo. */
+/** Vendedores ya no pide contraseña: cualquiera de oficina puede hacer todo (la contraseña quedó solo para Estadísticas). */
 async function exigirAcceso() {
-  const u = await exigirOficina();
-  if (!(await vendedoresDesbloqueado())) throw new Error("Ingresá la contraseña de Vendedores.");
-  return u;
+  return exigirOficina();
 }
 const refrescar = (extra?: string) => { revalidatePath("/comercial/vendedores"); revalidatePath("/comercial/vendedores/[id]", "page"); if (extra) revalidatePath(extra); };
 

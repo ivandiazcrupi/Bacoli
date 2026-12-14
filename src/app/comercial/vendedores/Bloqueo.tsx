@@ -16,7 +16,7 @@ export async function PantallaBloqueada({ usuario, activa = "vendedores", titulo
         <div className="mx-auto mt-16 w-full max-w-md space-y-6 rounded-2xl border border-stone-200 bg-white px-8 py-10 text-center">
           <div>
             <h1 className="!border-0 text-xl font-semibold">{titulo}</h1>
-            <p className="mt-1 text-sm text-stone-500">{hay ? "Ingresá la contraseña para ver este apartado (es la misma para Vendedores y Estadísticas)." : "Este apartado se abre con una contraseña."}</p>
+            <p className="mt-1 text-sm text-stone-500">{hay ? "Ingresá la contraseña para ver este apartado ." : "Este apartado se abre con una contraseña."}</p>
           </div>
           <FormClave hayClave={hay} esDueno={usuario.rol === "DUENO"} volver={volver} />
         </div>

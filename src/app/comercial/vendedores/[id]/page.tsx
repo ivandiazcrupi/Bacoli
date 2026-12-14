@@ -1,19 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Cabecera } from "@/components/Cabecera";
-import { vendedoresDesbloqueado, esGerente } from "@/lib/claveVendedores";
 import { db } from "@/lib/db";
 import { esFechaValida, hoy } from "@/lib/fechas";
 import { formatoPesos } from "@/lib/numeros";
 import { exigirOficina } from "@/lib/session";
 import { filasDelPeriodo, mesAnterior, mesSiguiente, nombreMes, resumenDe } from "@/lib/vendedores";
 import { CONTENEDOR_PEDIDOS } from "../../../pedidos/Encabezado";
-import { PantallaBloqueada } from "../Bloqueo";
 import { ComisionesIva } from "../ComisionesIva";
 import { TopClientes, type TopCliente } from "../TopClientes";
 import { ClientesDelVendedor } from "../ClientesDelVendedor";
 import { EncabezadoFicha } from "../EncabezadoFicha";
-import { BotonSalir, CambiarClave } from "../Formularios";
 import { TablaPedidosVendedor } from "../TablaPedidosVendedor";
 
 const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold hover:border-stone-600";
@@ -21,7 +18,6 @@ const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white p
 // El detalle de un vendedor: lo que facturó y le toca este mes, sus clientes (para agregar y quitar) y sus pedidos.
 export default async function FichaVendedor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mes?: string; unido?: string }> }) {
   const usuario = await exigirOficina();
-  if (!(await vendedoresDesbloqueado())) return <PantallaBloqueada usuario={usuario} />;
   const { id } = await params;
   const { mes: mesParam, unido } = await searchParams;
   const actual = hoy().slice(0, 7);
@@ -111,7 +107,6 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
           <div className="border-t border-stone-200 p-2"><TablaPedidosVendedor filas={propias} pct={pct} comision modo="oficina" /></div>
         </details>
 
-        <div className="flex flex-wrap items-center justify-end gap-6 border-t border-stone-200 pt-4"><CambiarClave />{!(await esGerente()) && <BotonSalir />}</div>
       </main>
     </>
   );

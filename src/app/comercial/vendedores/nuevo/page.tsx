@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { Cabecera } from "@/components/Cabecera";
-import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
 import { db } from "@/lib/db";
 import { exigirOficina } from "@/lib/session";
 import { CONTENEDOR_PEDIDOS } from "../../../pedidos/Encabezado";
-import { PantallaBloqueada } from "../Bloqueo";
 import { FormVendedor } from "../Formularios";
 
 export default async function NuevoVendedor() {
   const usuario = await exigirOficina();
-  if (!(await vendedoresDesbloqueado())) return <PantallaBloqueada usuario={usuario} />;
   const usuarios = await db.usuario.findMany({ where: { rol: "VENDEDOR", activo: true, vendedor: null }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } });
   return (
     <>

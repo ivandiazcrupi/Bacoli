@@ -6,10 +6,11 @@ import { db } from "@/lib/db";
 import { aFecha, deFecha, esFechaValida, hoy, nombreDia, sumarDias } from "@/lib/fechas";
 import { bultosDe, focacciasDe, focacciasPorTipo, totalUnidades, unidadesPorSabor } from "@/lib/ruta";
 import { exigirOficina } from "@/lib/session";
-import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
+import { vendedoresDesbloqueado, esGerente } from "@/lib/claveVendedores";
 import { ventasEntregadas } from "@/lib/vendedores";
 import { CONTENEDOR_PEDIDOS } from "../../pedidos/Encabezado";
 import { PantallaBloqueada } from "../vendedores/Bloqueo";
+import { BotonSalir, CambiarClave } from "../vendedores/Formularios";
 import { Barras, BarrasH, Leyenda, PALETA, Panel, SinDatos } from "./Graficos";
 import { TopClientes } from "./TopClientes";
 
@@ -274,6 +275,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
           <Panel titulo="Facturación por mes" nota="últimos 6 meses" className="lg:col-span-2"><Barras etiquetas={evo.map((e) => etiqMes(e.m))} resaltar={5} formato={corto} series={[{ nombre: "Facturación", color: PALETA[1], valores: evo.map((e) => e.neto) }]} alto={170} /></Panel>
         </div>
         <p className="text-[12px] text-stone-500">Solo se cuentan los pedidos entregados, en el mes de su día de entrega. Las comisiones se calculan con el porcentaje cargado en cada cliente.</p>
+        <div className="flex flex-wrap items-center justify-end gap-6 border-t border-stone-200 pt-4"><CambiarClave />{!(await esGerente()) && <BotonSalir />}</div>
       </main>
     </>
   );

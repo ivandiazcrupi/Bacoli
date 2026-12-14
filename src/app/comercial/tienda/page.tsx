@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Cabecera } from "@/components/Cabecera";
-import { vendedoresDesbloqueado } from "@/lib/claveVendedores";
 import { db } from "@/lib/db";
 import { esFechaValida, hoy, nombreDia, sumarDias } from "@/lib/fechas";
 import { enlaceUbicar } from "@/lib/ruta";
@@ -8,7 +7,6 @@ import { exigirOficina } from "@/lib/session";
 import { CONTENEDOR_PEDIDOS } from "../../pedidos/Encabezado";
 import { EncabezadoComercial } from "../EncabezadoComercial";
 import { Panel, SinDatos } from "../estadisticas/Graficos";
-import { PantallaBloqueada } from "../vendedores/Bloqueo";
 import { PedidosDelDia, type FilaDia } from "./PedidosDelDia";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -28,7 +26,6 @@ const suma = (l: P[]) => ({ pedidos: l.length, total: l.reduce((t, p) => t + p.m
 // La facturación es el total de todos los pedidos que entraron; los CANCELADOS no cuentan (si se cancela uno, se resta).
 export default async function Tienda({ searchParams }: { searchParams: Promise<{ mes?: string; dia?: string; combos?: string; todos?: string; abrir?: string }> }) {
   const usuario = await exigirOficina();
-  if (!(await vendedoresDesbloqueado())) return <PantallaBloqueada usuario={usuario} activa="tienda" titulo="Tienda online" volver="/comercial/tienda" />;
 
   const { mes: mesParam, dia: diaParam, combos: combosParam, todos: todosParam, abrir: abrirParam } = await searchParams;
   const desarmados = combosParam === "desarmados"; // cómo se cuentan los combos: "como se venden" (una línea por combo) o "desarmados" (lo que llevan adentro)
