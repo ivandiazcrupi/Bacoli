@@ -55,7 +55,7 @@ export function FilaVehiculo({ vehiculo, verCosto }: { vehiculo?: DatosVehiculo;
                   {propios.length === 0 ? "· sin cargar" : `· ${propios.map((d) => `${d.corto} ${formatoPesos(leerMonto(porDia[String(d.n)]) ?? 0)}`).join(" · ")}`}
                 </span>
               </summary>
-              <p className="mt-2 text-xs text-stone-600">Escribí el costo de cada día SIN IVA (abajo de cada casillero se ve con el IVA 21%). Un día vacío = esa camioneta no sale ese día.</p>
+              <p className="mt-2 text-xs text-stone-600">Escribí el costo de cada día SIN IVA (abajo de cada casillero se ve con el IVA 21%). Un día vacío = el costo se carga a mano en la hoja de ruta cuando sale esa camioneta (se avisa al sumarla).</p>
               <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {DIAS_COSTO.map((d) => (
                   <label key={d.n} className="min-w-0">

@@ -591,6 +591,7 @@ function CostoLogistica({ salida, unidades, tope, cerrado }: { salida: SalidaInf
     empezar(async () => {
       const r = await guardarCostoLogistica(salida.id, texto);
       if (!r.ok) setError(r.error ?? "No se pudo guardar.");
+      else if (r.aviso) setError(r.aviso);
       else router.refresh();
     });
   };

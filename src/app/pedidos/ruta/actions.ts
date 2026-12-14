@@ -1,6 +1,6 @@
 "use server";
 
-import { conIvaLogistica, costoVehiculoEnFecha, puedeSalirEnFecha, DIAS_COSTO } from "@/lib/ruta";
+import { conIvaLogistica, costoVehiculoEnFecha, DIAS_COSTO } from "@/lib/ruta";
 import { revalidatePath } from "next/cache";
 import { sincronizarCuentaPedido } from "@/lib/cuenta";
 import { Prisma } from "@prisma/client";
@@ -11,7 +11,7 @@ import { leerMonto } from "@/lib/numeros";
 import { exigirOficina } from "@/lib/session";
 import { valoresDe, type EstadoForm } from "../../clientes/validacion";
 
-export type Resultado = { ok: boolean; error?: string };
+export type Resultado = { ok: boolean; error?: string; aviso?: string };
 const refrescar = () => revalidatePath("/pedidos", "layout");
 
 // ---------- Vehículos (los carga el equipo; la capacidad máxima, en paquetes, la define cada uno) ----------
@@ -106,12 +106,11 @@ export async function agregarSalida(fecha: string, vehiculoId: string, repartido
   if (fecha < hoy()) return { ok: false, error: "Ese día ya pasó: no se le suman camionetas." };
   const vehiculo = await db.vehiculo.findUnique({ where: { id: vehiculoId } });
   if (!vehiculo || !vehiculo.activo) return { ok: false, error: "Ese vehículo no está disponible." };
-  if (!puedeSalirEnFecha(vehiculo, fecha)) return { ok: false, error: "Camioneta sin valor para este día: cargale el costo de ese día en Vehículos para poder sumarla." };
   if (await db.salida.findUnique({ where: { fecha_vehiculoId: { fecha: aFecha(fecha), vehiculoId } } })) return { ok: false, error: "Ese vehículo ya sale ese día." };
   const ultimo = await db.salida.aggregate({ where: { fecha: aFecha(fecha) }, _max: { orden: true } });
   await db.salida.create({ data: { fecha: aFecha(fecha), vehiculoId, repartidorId: repartidorId || null, costoLogistica: (() => { const c = costoVehiculoEnFecha(vehiculo, fecha); return c === null ? null : conIvaLogistica(c); })(), orden: (ultimo._max.orden ?? -1) + 1 } });
   refrescar();
-  return { ok: true };
+  return costoVehiculoEnFecha(vehiculo, fecha) === null ? { ok: true, aviso: `${titulo(vehiculo.nombre)} no tiene costo para este día: cargale el valor en la hoja de ruta (sin costo no se puede dejar lista la hoja ni imprimirla).` } : { ok: true };
 }
 
 /** Saca un vehículo del día. Sus pedidos no se borran: quedan en el día, "sin vehículo". */
@@ -258,9 +257,8 @@ export async function cambiarVehiculoSalida(salidaId: string, vehiculoId: string
   const vehiculo = await db.vehiculo.findUnique({ where: { id: vehiculoId } });
   if (!vehiculo || !vehiculo.activo || vehiculo.eliminado) return { ok: false, error: "Ese vehículo no está disponible." };
   if (vehiculo.id === salida.vehiculoId) return { ok: true };
-  if (!puedeSalirEnFecha(vehiculo, salida.fecha.toISOString().slice(0, 10))) return { ok: false, error: "Camioneta sin valor para este día: cargale el costo de ese día en Vehículos para poder usarla." };
   if (await db.salida.findFirst({ where: { fecha: salida.fecha, vehiculoId } })) return { ok: false, error: "Ese vehículo ya sale ese día." };
   await db.salida.update({ where: { id: salidaId }, data: { vehiculoId, costoLogistica: (() => { const c = costoVehiculoEnFecha(vehiculo, salida.fecha.toISOString().slice(0, 10)); return c === null ? null : conIvaLogistica(c); })() } });
   refrescar();
-  return { ok: true };
+  return costoVehiculoEnFecha(vehiculo, salida.fecha.toISOString().slice(0, 10)) === null ? { ok: true, aviso: `${titulo(vehiculo.nombre)} no tiene costo para este día: cargale el valor en la hoja de ruta.` } : { ok: true };
 }
