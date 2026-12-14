@@ -3,7 +3,6 @@ import type { Prisma } from "@prisma/client";
 import { cabeceraTabla } from "@/components/campos";
 import { mayus, oracion, titulo } from "@/lib/mayusculas";
 import { enlaceWhatsApp } from "@/lib/telefonos";
-import { SelectorVendedor } from "./SelectorVendedor";
 
 // Aviso de observación: un circulito gris con "!" (sin color, no cambia el alto de la fila); al pasar el mouse o tocarlo se lee el texto.
 function IconoObservacion({ texto }: { texto: string }) {
@@ -43,7 +42,7 @@ function Estado({ activa }: { activa: boolean }) {
 // Vendedor del cliente: letra entre paréntesis (M) (S) (A) (D) y su nombre. Los de la fábrica no llevan nada.
 function Vendedor({ letra, nombre }: { letra?: string; nombre?: string }) {
   if (!letra) return <span className="text-stone-500">Fábrica</span>;
-  return <span className="text-sm"><b className="mr-1.5 text-stone-500">({letra})</b>{nombre}</span>;
+  return <span className="text-sm"><b title={nombre} className="mr-1.5 inline-block rounded border border-yellow-300 bg-yellow-100 px-1.5 text-xs text-stone-700">[{letra}]</b>{nombre}</span>;
 }
 
 // Letra amarilla "P": el cliente llegó por pauta (publicidad). Sin pauta no lleva nada.
@@ -55,9 +54,7 @@ function LetraPauta({ pauta }: { pauta: boolean }) {
 type Asignar = { opciones: { id: string; nombre: string }[]; desde: string };
 
 function FilaCliente({ c, modo, letra, vendedor, asignar }: { c: Cliente; modo: Modo; letra?: string; vendedor?: string; asignar?: Asignar }) {
-  const celdaVendedor = asignar
-    ? <SelectorVendedor key={`${c.id}-${c.vendedorId ?? ""}`} clienteId={c.id} actual={c.vendedorId ?? ""} opciones={asignar.opciones} desde={asignar.desde} />
-    : <Vendedor letra={letra} nombre={vendedor} />;
+  const celdaVendedor = <Vendedor letra={letra} nombre={vendedor} />;
   const COLUMNAS = modo === "oficina" ? COLUMNAS_OFICINA : COLUMNAS_VENDEDOR;
   const dato = "text-sm font-semibold";
   const puntos: (Cliente["puntos"][number] | null)[] = c.puntos.length ? c.puntos : [null];
@@ -87,7 +84,7 @@ function FilaCliente({ c, modo, letra, vendedor, asignar }: { c: Cliente; modo: 
             </span>
             <span className="text-sm leading-tight">{p ? titulo(p.direccion) : ""}{p?.comentario && <span className="mt-0.5 block text-xs font-medium text-rojo-700">{oracion(p.comentario)}</span>}</span>
             <span className="text-sm"><Telefono tel={p?.telefono ?? null} /></span>
-            {modo === "oficina" && <span className="flex items-center gap-1.5">{letra && <b className="text-sm text-stone-500">({letra})</b>}{celdaVendedor}</span>}
+            {modo === "oficina" && <span className="flex items-center gap-1.5">{celdaVendedor}</span>}
             <span>{p ? <Estado activa={c.activo && p.activo} /> : null}</span>
             {accesos(p?.id)}
           </div>

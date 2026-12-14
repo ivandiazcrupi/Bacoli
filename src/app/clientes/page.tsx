@@ -5,7 +5,6 @@ import { FiltrosClientes } from "./FiltrosClientes";
 import { ListaClientes } from "./ListaClientes";
 import { filtroClientes } from "./consulta";
 import { exigirOficina } from "@/lib/session";
-import { hoy } from "@/lib/fechas";
 import { letrasDeVendedores } from "@/lib/vendedores";
 
 export default async function Clientes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -54,14 +53,14 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
 
         {vendedores.length > 0 && (
           <p className="text-xs text-stone-500">
-            Vendedor de cada cliente: {vendedores.map((v) => <span key={v.id} className="mr-3"><b className="text-stone-700">({letras[v.id]})</b> {v.nombre}</span>)}· sin vendedor = Fábrica. Podés cambiar el vendedor de un cliente con el desplegable de su fila (vale desde el 1° del mes)
+            Vendedor de cada cliente: {vendedores.map((v) => <span key={v.id} className="mr-3"><b className="rounded border border-yellow-300 bg-yellow-100 px-1 text-stone-700">[{letras[v.id]}]</b> {v.nombre}</span>)}· sin vendedor = Fábrica. el vendedor se cambia en la ficha del cliente (Editar)
           </p>
         )}
 
         {clientes.length === 0 ? (
           <p className="rounded-lg border border-dashed border-stone-300 p-4 text-stone-600">No hay clientes con esos filtros.</p>
         ) : (
-          <ListaClientes clientes={clientes} letras={letras} vendedores={nombres} asignar={{ opciones: vendedores.filter((v) => v.activo).map((v) => ({ id: v.id, nombre: v.nombre })), desde: `${hoy().slice(0, 7)}-01` }} />
+          <ListaClientes clientes={clientes} letras={letras} vendedores={nombres} />
         )}
       </main>
     </>

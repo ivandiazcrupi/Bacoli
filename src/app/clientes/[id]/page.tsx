@@ -1,3 +1,5 @@
+import { SelectorVendedor } from "../SelectorVendedor";
+import { hoy } from "@/lib/fechas";
 import { FiltroSucursales } from "../FiltroSucursales";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,12 +33,12 @@ export default async function FichaCliente({ params, searchParams }: { params: P
   const [nPedidos, nMovimientos, nNotas] = await Promise.all([db.pedido.count({ where: { clienteId: id } }), db.movimientoCuenta.count({ where: { clienteId: id } }), db.notaCredito.count({ where: { clienteId: id } })]);
   const resumenUnion = `${cliente.puntos.length} sucursal(es), ${nPedidos} pedido(s), ${nMovimientos} movimiento(s) de cuenta, ${nNotas} nota(s) de crédito`;
 
-  const [listas, zonas, barrios, productos, vendedorActual] = await Promise.all([
+  const [listas, zonas, barrios, productos, vendedoresActivos] = await Promise.all([
     db.listaPrecios.findMany({ where: { OR: [{ activa: true }, { id: cliente.listaPreciosId ?? "" }] }, orderBy: [{ orden: "asc" }, { nombre: "asc" }] }),
     db.zona.findMany({ orderBy: { orden: "asc" } }),
     db.puntoEntrega.findMany({ distinct: ["barrio"], select: { barrio: true }, orderBy: { barrio: "asc" } }),
     db.producto.findMany({ where: { activo: true }, orderBy: [{ orden: "asc" }, { nombre: "asc" }] }),
-    cliente.vendedorId ? db.vendedor.findUnique({ where: { id: cliente.vendedorId }, select: { nombre: true } }) : null,
+    db.vendedor.findMany({ where: { OR: [{ activo: true }, { id: cliente.vendedorId ?? "-" }] }, select: { id: true, nombre: true }, orderBy: { creadoEn: "asc" } }),
   ]);
   const filasPrecios: FilaPrecio[] = productos.map((p) => {
     const propio = cliente.preciosEspeciales.find((x) => x.productoId === p.id);
@@ -120,8 +122,9 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         )}
 
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-stone-300 bg-white px-6 py-4">
-          <p className="text-[15px]"><span className="text-stone-500">Vendedor: </span><b>{vendedorActual?.nombre ?? "sin vendedor"}</b></p>
-          <Link href="/comercial/vendedores" className="text-sm font-semibold text-stone-600 hover:underline">Cambiar en Vendedores ›</Link>
+          <span className="text-[15px] text-stone-500">Vendedor</span>
+          <div className="w-60"><SelectorVendedor clienteId={cliente.id} actual={cliente.vendedorId ?? ""} opciones={vendedoresActivos} desde={`${hoy().slice(0, 7)}-01`} /></div>
+          <Link href="/comercial/vendedores" className="text-sm font-semibold text-stone-600 hover:underline">Ver Vendedores ›</Link>
         </section>
 
         <section className="space-y-3">
