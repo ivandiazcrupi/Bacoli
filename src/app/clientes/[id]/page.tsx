@@ -71,6 +71,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
     maxPedidosImpagos: cliente.maxPedidosImpagos?.toString() ?? "",
     maxMonto: cliente.maxMonto?.toString().replace(".", ",") ?? "",
     observacion: cliente.observacion ?? "",
+    pauta: cliente.pauta ? "PAUTA" : "SIN_PAUTA",
   };
 
   const puntosVisibles = cliente.puntos; // la ficha abre SIEMPRE con todas las sucursales; el filtro de arriba las esconde en pantalla

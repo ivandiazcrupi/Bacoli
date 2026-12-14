@@ -113,15 +113,16 @@ export async function eliminarVendedor(id: string) {
 
 // ── Asignar clientes ─────────────────────────────────────────────────────────────────────────────
 /** Cambia el vendedor de varios clientes y deja anotado desde cuándo vale (así cada venta cuenta para el vendedor que tenía el cliente ese día). */
-async function asignar(uId: string, vendedorId: string | null, clienteIds: string[], desde: string) {
+async function asignar(uId: string, vendedorId: string | null, clienteIds: string[], desde: string, registros?: string[]) {
   let n = 0;
   for (const clienteId of clienteIds) {
     const c = await db.cliente.findUnique({ where: { id: clienteId }, select: { vendedorId: true } });
     if (!c || (c.vendedorId ?? null) === vendedorId) continue;
-    await db.$transaction([
+    const [reg] = await db.$transaction([
       db.asignacionVendedor.create({ data: { clienteId, vendedorId, anteriorId: c.vendedorId, desde, propuestoPor: uId, resueltoPor: uId, resueltoEn: new Date(), estado: "APROBADA" } }),
       db.cliente.update({ where: { id: clienteId }, data: { vendedorId } }),
     ]);
+    registros?.push(reg.id);
     n++;
   }
   return n;
@@ -206,4 +207,26 @@ export async function deshacerCambioClientes(ids: string[]): Promise<EstadoVend>
   }
   refrescar();
   return { ok: `Listo: ${hechos} ${hechos === 1 ? "cliente volvió" : "clientes volvieron"} a como estaban.${salteados ? ` ${salteados} no se tocaron (ya habían cambiado de nuevo).` : ""}` };
+}
+
+/**
+ * Pasa uno o varios clientes a un vendedor (o a la fábrica, vendedorId vacío) desde una fecha. Devuelve los registros creados para
+ * poder deshacerlo enseguida con "Deshacer". Lo usa la hoja de Vendedores (un cliente con su desplegable, o varios tildados).
+ */
+export async function moverClientes(clienteIds: string[], vendedorId: string, desde: string): Promise<{ ok?: string; error?: string; registros?: string[] }> {
+  const u = await exigirAcceso();
+  if (!Array.isArray(clienteIds) || clienteIds.length === 0 || clienteIds.length > 1000) return { error: "Elegí al menos un cliente." };
+  if (!esFechaValida(desde) || desde > hoy()) return { error: "La fecha no es válida (no puede ser futura)." };
+  let nombre = "la fábrica";
+  if (vendedorId) {
+    const v = await db.vendedor.findUnique({ where: { id: vendedorId }, select: { nombre: true, activo: true } });
+    if (!v) return { error: "No encontré al vendedor." };
+    if (!v.activo) return { error: `${v.nombre} está de baja: primero dalo de alta.` };
+    nombre = v.nombre;
+  }
+  const registros: string[] = [];
+  const n = await asignar(u.id, vendedorId || null, clienteIds.map(String), desde, registros);
+  refrescar();
+  if (n === 0) return { ok: "No había cambios." };
+  return { ok: `${n} ${n === 1 ? "cliente pasó" : "clientes pasaron"} a ${nombre}.`, registros };
 }

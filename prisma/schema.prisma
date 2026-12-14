@@ -102,6 +102,7 @@ model Cliente {
   tipo              TipoCliente
   razonSocial       String?
   cuit              String?
+  pauta             Boolean        @default(false) // true = llegó por publicidad (pauta); false = sin pauta
   observacion       String? // nota importante del cliente (por qué está desactivado, cuidados, etc.)
   facturado         Boolean        @default(false) // true = con factura (IVA); false = con remito
   condicionPago     CondicionPago  @default(CONTADO)

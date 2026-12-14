@@ -19,11 +19,12 @@ export type DatosCliente = {
   maxPedidosImpagos: string;
   maxMonto: string;
   observacion: string;
+  pauta: string; // "PAUTA" | "SIN_PAUTA" | "" (sin elegir)
 };
 
 export const CLIENTE_VACIO: DatosCliente = {
   nombre: "", tipo: "", razonSocial: "", cuit: "", facturado: false, condicionPago: "CONTADO", listaPreciosId: "",
-  descuentoPct: "", imputacionPago: "SALDO", sinLimite: false, maxPedidosImpagos: "", maxMonto: "", observacion: "",
+  descuentoPct: "", imputacionPago: "SALDO", sinLimite: false, maxPedidosImpagos: "", maxMonto: "", observacion: "", pauta: "",
 };
 
 type Props = {
@@ -63,6 +64,18 @@ export function ClienteForm({ accion, inicial, listas, zonas, barrios = [], text
             <input type="checkbox" name="facturado" checked={facturado} onChange={(e) => setFacturado(e.target.checked)} className="h-5 w-5" />
             Se le factura normalmente
           </label>
+        </div>
+      </Bloque>
+
+      <Bloque titulo="Origen" ayuda="Si llegó por publicidad (pauta) o no. Hay que elegirlo.">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Campo etiqueta="¿Viene de pauta? *">
+            <select name="pauta" defaultValue={v("pauta")} required className={estiloCampo}>
+              <option value="" disabled hidden>Elegí una opción</option>
+              <option value="PAUTA">De pauta</option>
+              <option value="SIN_PAUTA">Sin pauta</option>
+            </select>
+          </Campo>
         </div>
       </Bloque>
 

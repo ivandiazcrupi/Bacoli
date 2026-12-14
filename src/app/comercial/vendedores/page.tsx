@@ -3,16 +3,14 @@ import { Cabecera } from "@/components/Cabecera";
 import { esGerente, vendedoresDesbloqueado } from "@/lib/claveVendedores";
 import { db } from "@/lib/db";
 import { esFechaValida, hoy } from "@/lib/fechas";
-import { formatoPesos } from "@/lib/numeros";
 import { exigirOficina } from "@/lib/session";
-import { comisionPorCliente, filasDelPeriodo, letrasDeVendedores, mesAnterior, mesSiguiente, nombreMes, resumenDe } from "@/lib/vendedores";
-import { num } from "@/lib/ruta";
+import { filasDelPeriodo, letrasDeVendedores, mesAnterior, mesSiguiente, nombreMes, resumenDe } from "@/lib/vendedores";
 import { CONTENEDOR_PEDIDOS } from "../../pedidos/Encabezado";
 import { EncabezadoComercial } from "../EncabezadoComercial";
 import { PantallaBloqueada } from "./Bloqueo";
 import { CambiosRecientes } from "./CambiosRecientes";
 import { BotonImportar, BotonSalir, CambiarClave } from "./Formularios";
-import { TableroComisiones, type DatosVendedor } from "./TableroComisiones";
+import { HojaComisiones, type ClienteHoja, type ResumenVendedor } from "./HojaComisiones";
 
 const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold hover:border-stone-600";
 
@@ -43,27 +41,34 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
   }
 
   const letras = letrasDeVendedores(vendedores);
-  const filas = vendedores.map((v) => {
-    const pct = Number(v.comisionPct ?? 0);
-    const propias = filasMes.filter((x) => x.vendedorId === v.id);
-    const r = resumenDe(propias, pct);
-    const antes = resumenDe(filasAnt.filter((x) => x.vendedorId === v.id), pct);
-    return { v, pct, r, antes, propias };
+  const idsConVentas = [...new Set(filasMes.filter((x) => x.estado === "ENTREGADO").map((x) => x.clienteId))];
+  const clientesBase = await db.cliente.findMany({
+    where: { OR: [{ activo: true }, { id: { in: idsConVentas } }] },
+    select: { id: true, nombre: true, vendedorId: true, activo: true },
+    orderBy: { nombre: "asc" },
   });
-  const tot = {
-    neto: filas.reduce((t, f) => t + f.r.neto, 0), comision: filas.reduce((t, f) => t + f.r.comision, 0),
-    unidades: filas.reduce((t, f) => t + f.r.unidades, 0), pedidos: filas.reduce((t, f) => t + f.r.pedidos, 0), porCobrar: filas.reduce((t, f) => t + f.r.porCobrar, 0),
-    netoAntes: filas.reduce((t, f) => t + f.antes.neto, 0),
-  };
-  const variacion = tot.netoAntes > 0 ? Math.round(((tot.neto - tot.netoAntes) / tot.netoAntes) * 100) : null;
-  const datos: DatosVendedor[] = filas.map(({ v, pct, r, antes, propias }) => ({
-    id: v.id, nombre: v.nombre, letra: letras[v.id], pct, activo: v.activo, clientes: v._count.clientes,
-    neto: r.neto, comision: r.comision, unidades: r.unidades, pedidos: r.pedidos, entregados: r.entregados, porCobrar: r.porCobrar,
-    netoAntes: antes.neto, porCliente: comisionPorCliente(propias, pct),
-  }));
-  // Lo entregado del mes que no es de ningún vendedor (clientes de la fábrica): sin comisión.
+  const pctDe = new Map(vendedores.map((v) => [v.id, Number(v.comisionPct ?? 0)]));
+  const netoCli = new Map<string, number>();
+  const comCli = new Map<string, number>();
+  for (const x of filasMes) {
+    if (x.estado !== "ENTREGADO") continue;
+    netoCli.set(x.clienteId, (netoCli.get(x.clienteId) ?? 0) + x.neto);
+    const p = x.vendedorId ? pctDe.get(x.vendedorId) ?? 0 : 0;
+    comCli.set(x.clienteId, (comCli.get(x.clienteId) ?? 0) + (x.neto * p) / 100);
+  }
+  const resumen: ResumenVendedor[] = vendedores.map((v) => {
+    const pct = Number(v.comisionPct ?? 0);
+    const r = resumenDe(filasMes.filter((x) => x.vendedorId === v.id), pct);
+    return { id: v.id, nombre: v.nombre, letra: letras[v.id], pct, activo: v.activo, clientes: v._count.clientes, neto: r.neto, comision: r.comision };
+  });
   const entFabrica = filasMes.filter((x) => x.vendedorId === null && x.estado === "ENTREGADO");
-  const fabrica = { neto: entFabrica.reduce((t, x) => t + x.neto, 0), unidades: entFabrica.reduce((t, x) => t + x.unidades, 0), pedidos: entFabrica.length, clientes: new Set(entFabrica.map((x) => x.clienteId)).size };
+  const fabrica = {
+    clientes: clientesBase.filter((c) => !c.vendedorId && c.activo).length,
+    neto: entFabrica.reduce((t, x) => t + x.neto, 0),
+  };
+  const clientes: ClienteHoja[] = clientesBase.map((c) => ({ ...c, neto: netoCli.get(c.id) ?? 0, comision: comCli.get(c.id) ?? 0 }));
+  const desdeInicial = `${mes}-01` > hoy() ? hoy() : `${mes}-01`;
+  void filasAnt;
 
   return (
     <>
@@ -86,18 +91,8 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
 
         {[...grupos.values()].map((g) => <BotonImportar key={g.nombre} comisionista={g.nombre} clientes={g.clientes} pct={g.pct ? String(g.pct).replace(".", ",") : ""} />)}
 
-        {filas.length > 0 && (
-          <section aria-label={`Resumen de ${nombreMes(mes)}`} className="flex flex-wrap items-center gap-x-8 gap-y-1 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-[13px] text-stone-500">
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-500">{nombreMes(mes)}</span>
-            {[
-              ["Comisiones a pagar", formatoPesos(tot.comision)], ["Facturaron", formatoPesos(tot.neto)], ["Unidades", num(tot.unidades)], ["Pedidos", String(tot.pedidos)], ["Por cobrar", formatoPesos(tot.porCobrar)],
-            ].map(([t, v]) => <span key={t}>{t} <b className="ml-1 font-semibold tabular-nums text-stone-800">{v}</b></span>)}
-            {variacion !== null && <span className={`ml-auto font-semibold ${variacion >= 0 ? "text-verde-700" : "text-rojo-700"}`}>{variacion >= 0 ? "▲" : "▼"} {Math.abs(variacion)}% vs mes anterior</span>}
-          </section>
-        )}
-
-        {filas.length > 0 ? (
-          <TableroComisiones mes={mes} vendedores={datos} fabrica={fabrica} />
+        {vendedores.length > 0 ? (
+          <HojaComisiones mes={mes} desdeInicial={desdeInicial} vendedores={resumen} fabrica={fabrica} clientes={clientes} />
         ) : (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white px-6 py-12 text-center text-stone-500">Todavía no hay vendedores. Con “+ Nuevo vendedor” cargás el primero.</p>
         )}

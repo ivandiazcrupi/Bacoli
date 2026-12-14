@@ -15,7 +15,7 @@ function IconoObservacion({ texto }: { texto: string }) {
 }
 
 // Columnas (PC): barrio, nombre, dirección, teléfono, accesos.
-const COLUMNAS_OFICINA = "lg:grid-cols-[1.2fr_1.6fr_2fr_1.1fr_6.5rem_19rem]";
+const COLUMNAS_OFICINA = "lg:grid-cols-[1.1fr_1.6fr_1.9fr_1fr_1.1fr_6.5rem_19rem]";
 const COLUMNAS_VENDEDOR = "lg:grid-cols-[1.2fr_1.6fr_2fr_1.1fr_6.5rem_5rem]";
 const acceso = "rounded-md border border-stone-400 bg-white px-2.5 py-1 text-xs font-medium uppercase hover:border-verde-700 hover:text-verde-800";
 const accesoEditar = "rounded-md border border-verde-700 bg-white px-2.5 py-1 text-xs font-medium text-verde-800 hover:bg-verde-50";
@@ -39,10 +39,16 @@ function Estado({ activa }: { activa: boolean }) {
     : <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs font-semibold text-stone-600">Desactivada</span>;
 }
 
-// Letra del vendedor del cliente, entre paréntesis: (M) (S) (A) (D). Los de la fábrica no llevan nada. Al pasar el mouse dice el nombre.
-function LetraVendedor({ letra, nombre }: { letra?: string; nombre?: string }) {
-  if (!letra) return null;
-  return <span title={nombre ? `Vendedor: ${nombre}` : "Vendedor"} className="ml-1.5 inline-block rounded border border-stone-300 bg-stone-50 px-1 text-[11px] font-bold leading-4 text-stone-600 align-middle">({letra})</span>;
+// Vendedor del cliente: letra entre paréntesis (M) (S) (A) (D) y su nombre. Los de la fábrica no llevan nada.
+function Vendedor({ letra, nombre }: { letra?: string; nombre?: string }) {
+  if (!letra) return <span className="text-stone-400">—</span>;
+  return <span className="text-sm"><b className="mr-1.5 text-stone-500">({letra})</b>{nombre}</span>;
+}
+
+// Letra amarilla "P": el cliente llegó por pauta (publicidad). Sin pauta no lleva nada.
+function LetraPauta({ pauta }: { pauta: boolean }) {
+  if (!pauta) return null;
+  return <span title="Viene de pauta" className="ml-1.5 inline-block rounded bg-yellow-300 px-1.5 text-[11px] font-bold leading-4 text-stone-900 align-middle">P</span>;
 }
 
 function FilaCliente({ c, modo, letra, vendedor }: { c: Cliente; modo: Modo; letra?: string; vendedor?: string }) {
@@ -70,11 +76,12 @@ function FilaCliente({ c, modo, letra, vendedor }: { c: Cliente; modo: Modo; let
             <span className={dato}>{p ? p.barrio : <span className="font-normal text-stone-400">Sin sucursal</span>}</span>
             <span className="min-w-0">
               {nombre(dato, p?.id)}
-              <LetraVendedor letra={letra} nombre={vendedor} />
+              <LetraPauta pauta={c.pauta} />
               {c.observacion && <IconoObservacion texto={c.observacion} />}
             </span>
             <span className="text-sm leading-tight">{p ? titulo(p.direccion) : ""}{p?.comentario && <span className="mt-0.5 block text-xs font-medium text-rojo-700">{oracion(p.comentario)}</span>}</span>
             <span className="text-sm"><Telefono tel={p?.telefono ?? null} /></span>
+            {modo === "oficina" && <Vendedor letra={letra} nombre={vendedor} />}
             <span>{p ? <Estado activa={c.activo && p.activo} /> : null}</span>
             {accesos(p?.id)}
           </div>
@@ -84,12 +91,13 @@ function FilaCliente({ c, modo, letra, vendedor }: { c: Cliente; modo: Modo; let
             <p className={`${dato} flex flex-wrap items-center gap-2`}>{p ? p.barrio : "Sin sucursal"}{p && <Estado activa={c.activo && p.activo} />}</p>
             <div className="flex items-center">
               {nombre(dato, p?.id)}
-              <LetraVendedor letra={letra} nombre={vendedor} />
+              <LetraPauta pauta={c.pauta} />
               {c.observacion && <IconoObservacion texto={c.observacion} />}
             </div>
             {p && <p className="text-sm">{titulo(p.direccion)}</p>}
             {p?.comentario && <p className="text-xs font-medium text-rojo-700">{oracion(p.comentario)}</p>}
             {p && <p className="text-sm"><Telefono tel={p.telefono} /></p>}
+            {modo === "oficina" && letra && <p className="text-sm"><Vendedor letra={letra} nombre={vendedor} /></p>}
             <div className="pt-1">{accesos(p?.id)}</div>
           </div>
         </div>
@@ -105,7 +113,7 @@ export function ListaClientes({ clientes, modo = "oficina", letras, vendedores }
   return (
     <div className="space-y-2">
       <div className={`hidden gap-x-4 rounded-t-xl px-4 py-3 lg:grid ${cabeceraTabla} ${modo === "oficina" ? COLUMNAS_OFICINA : COLUMNAS_VENDEDOR}`}>
-        <span>Barrio</span><span>Nombre</span><span>Dirección</span><span>Teléfono</span><span>Estado</span><span />
+        <span>Barrio</span><span>Nombre</span><span>Dirección</span><span>Teléfono</span>{modo === "oficina" && <span>Vendedor</span>}<span>Estado</span><span />
       </div>
       {clientes.map((c) => <FilaCliente key={c.id} c={c} modo={modo} letra={c.vendedorId ? letras?.[c.vendedorId] : undefined} vendedor={c.vendedorId ? vendedores?.[c.vendedorId] : undefined} />)}
     </div>
