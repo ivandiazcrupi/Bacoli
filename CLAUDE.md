@@ -712,3 +712,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Clientes de PAUTA (pedido del dueño)
 - `Cliente.pauta` (booleano, migración `cliente_pauta`, solo agrega; los clientes existentes quedan "sin pauta"). Al **cargar un cliente** hay que elegir **"De pauta" / "Sin pauta"** (obligatorio; también se cambia en la ficha). En **Clientes** se ve una **P amarilla** junto al nombre si es de pauta, y una columna **VENDEDOR** con la letra y el nombre (oficina). El formulario de Cargar cliente del vendedor (`/vendedor/clientes/nuevo`) todavía NO pregunta pauta (queda "sin pauta").
+
+## VENDEDORES: lista y detalle, versión final simple (pedido del dueño; reemplaza la hoja de clientes de arriba)
+- `/comercial/vendedores` = **solo la tabla resumen** (`TablaResumen.tsx`), ordenada de **más a menos facturado** (los de baja al final); **tocar una fila abre el detalle**. No hay nada debajo (salvo el aviso de comisionistas viejos si corresponde).
+- **Detalle** (`/comercial/vendedores/[id]`, rehecho): cabecera con nombre y botones a la vista **✎ Editar** (abre nombre, %, usuario y "Unir con otro vendedor" ahí mismo), **Dar de baja** y **Eliminar** (sus clientes quedan sin vendedor, es decir de la fábrica); cuatro números (Facturó, Comisión, Pedidos, Por cobrar); **Clientes de X** (`ClientesDelVendedor.tsx`: "+ Agregar cliente" busca por nombre y con un toque pasa; "Quitar" lo devuelve a la fábrica; fecha "Cuenta desde"; aviso con Deshacer); pedidos del mes; abajo el historial de cambios (`CambiosRecientes`) y la contraseña del apartado.

@@ -17,7 +17,7 @@ async function exigirAcceso() {
   if (!(await vendedoresDesbloqueado())) throw new Error("Ingresá la contraseña de Vendedores.");
   return u;
 }
-const refrescar = (extra?: string) => { revalidatePath("/comercial/vendedores"); if (extra) revalidatePath(extra); };
+const refrescar = (extra?: string) => { revalidatePath("/comercial/vendedores"); revalidatePath("/comercial/vendedores/[id]", "page"); if (extra) revalidatePath(extra); };
 
 /** A dónde volver tras entrar: solo pantallas de Comercial (el campo viene del formulario, así que se revisa). */
 const destino = (f: FormData) => { const v = String(f.get("volver") ?? ""); return /^\/comercial(\/[a-z0-9-]*)*$/.test(v) ? v : "/comercial/vendedores"; };
