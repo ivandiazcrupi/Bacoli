@@ -40,21 +40,19 @@ function Estado({ activa }: { activa: boolean }) {
 }
 
 // Vendedor del cliente: letra entre paréntesis (M) (S) (A) (D) y su nombre. Los de la fábrica no llevan nada.
-function Vendedor({ letra, nombre }: { letra?: string; nombre?: string }) {
-  if (!letra) return <span className="text-stone-500">Fábrica</span>;
-  return <span className="text-sm"><b title={nombre} className="mr-1.5 inline-block rounded border border-yellow-300 bg-yellow-100 px-1.5 text-xs text-stone-700">[{letra}]</b>{nombre}</span>;
+function Vendedor({ letra, nombre, pauta }: { letra?: string; nombre?: string; pauta?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {letra
+        ? <span title={nombre} className="flex h-7 w-7 items-center justify-center rounded-full bg-verde-700 text-sm font-bold text-white">{letra}</span>
+        : <span className="text-sm text-stone-500">Fábrica</span>}
+      {pauta && <span title="Viene de pauta" className="inline-block rounded bg-yellow-300 px-1.5 text-[11px] font-bold leading-4 text-stone-900">P</span>}
+    </span>
+  );
 }
 
-// Letra amarilla "P": el cliente llegó por pauta (publicidad). Sin pauta no lleva nada.
-function LetraPauta({ pauta }: { pauta: boolean }) {
-  if (!pauta) return null;
-  return <span title="Viene de pauta" className="ml-1.5 inline-block rounded bg-yellow-300 px-1.5 text-[11px] font-bold leading-4 text-stone-900 align-middle">P</span>;
-}
-
-type Asignar = { opciones: { id: string; nombre: string }[]; desde: string };
-
-function FilaCliente({ c, modo, letra, vendedor, asignar }: { c: Cliente; modo: Modo; letra?: string; vendedor?: string; asignar?: Asignar }) {
-  const celdaVendedor = <Vendedor letra={letra} nombre={vendedor} />;
+function FilaCliente({ c, modo, letra, vendedor }: { c: Cliente; modo: Modo; letra?: string; vendedor?: string }) {
+  const celdaVendedor = <Vendedor letra={letra} nombre={vendedor} pauta={c.pauta} />;
   const COLUMNAS = modo === "oficina" ? COLUMNAS_OFICINA : COLUMNAS_VENDEDOR;
   const dato = "text-sm font-semibold";
   const puntos: (Cliente["puntos"][number] | null)[] = c.puntos.length ? c.puntos : [null];
@@ -79,7 +77,6 @@ function FilaCliente({ c, modo, letra, vendedor, asignar }: { c: Cliente; modo: 
             <span className={dato}>{p ? p.barrio : <span className="font-normal text-stone-400">Sin sucursal</span>}</span>
             <span className="min-w-0">
               {nombre(dato, p?.id)}
-              <LetraPauta pauta={c.pauta} />
               {c.observacion && <IconoObservacion texto={c.observacion} />}
             </span>
             <span className="text-sm leading-tight">{p ? titulo(p.direccion) : ""}{p?.comentario && <span className="mt-0.5 block text-xs font-medium text-rojo-700">{oracion(p.comentario)}</span>}</span>
@@ -94,7 +91,6 @@ function FilaCliente({ c, modo, letra, vendedor, asignar }: { c: Cliente; modo: 
             <p className={`${dato} flex flex-wrap items-center gap-2`}>{p ? p.barrio : "Sin sucursal"}{p && <Estado activa={c.activo && p.activo} />}</p>
             <div className="flex items-center">
               {nombre(dato, p?.id)}
-              <LetraPauta pauta={c.pauta} />
               {c.observacion && <IconoObservacion texto={c.observacion} />}
             </div>
             {p && <p className="text-sm">{titulo(p.direccion)}</p>}
@@ -112,13 +108,13 @@ function FilaCliente({ c, modo, letra, vendedor, asignar }: { c: Cliente; modo: 
 type Modo = "oficina" | "vendedor";
 
 /** La lista de clientes del sistema (una tarjeta por cliente y una línea por sucursal). El vendedor ve la misma, sin los accesos de oficina. */
-export function ListaClientes({ clientes, modo = "oficina", letras, vendedores, asignar }: { clientes: Cliente[]; modo?: Modo; letras?: Record<string, string>; vendedores?: Record<string, string>; asignar?: Asignar }) {
+export function ListaClientes({ clientes, modo = "oficina", letras, vendedores }: { clientes: Cliente[]; modo?: Modo; letras?: Record<string, string>; vendedores?: Record<string, string> }) {
   return (
     <div className="space-y-2">
       <div className={`hidden gap-x-4 rounded-t-xl px-4 py-3 lg:grid ${cabeceraTabla} ${modo === "oficina" ? COLUMNAS_OFICINA : COLUMNAS_VENDEDOR}`}>
         <span>Barrio</span><span>Nombre</span><span>Dirección</span><span>Teléfono</span>{modo === "oficina" && <span>Vendedor</span>}<span>Estado</span><span />
       </div>
-      {clientes.map((c) => <FilaCliente key={c.id} c={c} modo={modo} letra={c.vendedorId ? letras?.[c.vendedorId] : undefined} vendedor={c.vendedorId ? vendedores?.[c.vendedorId] : undefined} asignar={asignar} />)}
+      {clientes.map((c) => <FilaCliente key={c.id} c={c} modo={modo} letra={c.vendedorId ? letras?.[c.vendedorId] : undefined} vendedor={c.vendedorId ? vendedores?.[c.vendedorId] : undefined} />)}
     </div>
   );
 }
