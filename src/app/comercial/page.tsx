@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Cabecera } from "@/components/Cabecera";
 import { db } from "@/lib/db";
-import { deFecha, finDeSemana, hoy, inicioSemana, sumarDias } from "@/lib/fechas";
+import { deFecha, finDeSemana, hoy, inicioSemana } from "@/lib/fechas";
 import { titulo } from "@/lib/mayusculas";
 import { importeVigente } from "@/lib/cuenta";
 import { paquetesYPizzas } from "@/lib/ruta";
@@ -28,7 +28,7 @@ export default async function Comercial() {
     db.pedido.findMany({ where: { clienteId: { not: null }, estado: { not: "CANCELADO" }, origen: "MAYORISTA" }, select: { clienteId: true, puntoId: true, estado: true, creadoEn: true, fechaEntrega: true, ivaPct: true, webTotal: true, items: { select: { nombre: true, unidad: true, paquetesPor: true, sinCargo: true, cantidad: true, cantidadEntregada: true, precioUnitario: true, descuentoPct: true, ivaPct: true } } }, orderBy: { creadoEn: "asc" } }),
   ]);
 
-  type Acum = { fechas: string[]; entregas: string[]; abiertos: (string | null)[]; semana: boolean; montoUltimo: number; paqUltimo: number; pizzasUltimo: number };
+  type Acum = { fechas: string[]; entregas: string[]; abiertos: (string | null)[]; semana: boolean; montoUltimo: number; paqUltimo: number; pizzasUltimo: number; horario: string | null };
   type PedidoFila = (typeof pedidos)[number];
   // Junta los pedidos por la clave que se elija: el cliente (todas sus sucursales juntas) o cada sucursal por separado.
   const acumular = (clave: (p: PedidoFila) => string | null) => {
@@ -38,8 +38,10 @@ export default async function Comercial() {
       const k = clave(p);
       if (!k) continue;
       const f = fechaAR(p.creadoEn);
-      const a = m.get(k) ?? { fechas: [], entregas: [], abiertos: [], semana: false, montoUltimo: 0, paqUltimo: 0, pizzasUltimo: 0 };
+      const a = m.get(k) ?? { fechas: [], entregas: [], abiertos: [], semana: false, montoUltimo: 0, paqUltimo: 0, pizzasUltimo: 0, horario: null };
       a.fechas.push(f);
+      // Hora en que se cargó el último pedido, solo si fue HOY (mañana vuelve a quedar vacío: sirve para ordenar el día).
+      a.horario = f === hoyStr ? p.creadoEn.toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : null;
       const dia = p.fechaEntrega ? deFecha(p.fechaEntrega) : null;
       if ((dia && dia >= semIni && dia <= semFin) || f >= semIni) a.semana = true; // pidió esta semana: tiene entrega en la semana o lo cargó desde el martes
       a.montoUltimo = importeVigente(p.items, Number(p.ivaPct), p.estado === "ENTREGADO" ? "ENTREGADO" : "PENDIENTE", p.webTotal); // monto de este pedido (importe final); los pedidos van del más viejo al más nuevo, así que queda el del último
@@ -57,15 +59,13 @@ export default async function Comercial() {
   const porCliente = acumular((p) => p.clienteId);
   const porSucursal = acumular((p) => p.puntoId);
 
-  const manana = sumarDias(hoyStr, 1);
-  const corto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
-  // Un cliente con un pedido en curso no hay que llamarlo: ya pidió y le llega. Se dice cuándo (o que falta marcar la entrega).
-  const enCursoDe = (abiertos: (string | null)[]): string | null => {
-    if (abiertos.length === 0) return null;
+  const corto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
+  // Un cliente con un pedido en curso no hay que llamarlo: ya pidió y le llega. Se muestra solo la fecha de entrega (o "Sin fecha").
+  const enCursoDe = (abiertos: (string | null)[]): { texto: string | null; pasado: boolean } => {
+    if (abiertos.length === 0) return { texto: null, pasado: false };
     const dias = abiertos.filter((d): d is string => !!d).sort();
-    if (dias.length === 0) return "Pedido sin día";
-    const d = dias[0];
-    return d === hoyStr ? "Entrega hoy" : d === manana ? "Entrega mañana" : d > hoyStr ? `Entrega ${corto(d)}` : `Sin marcar ${corto(d)}`;
+    if (dias.length === 0) return { texto: "Sin fecha", pasado: false };
+    return { texto: corto(dias[0]), pasado: dias[0] < hoyStr }; // pasado = el día ya pasó y nadie marcó la entrega
   };
 
   const filaDe = (id: string, clienteId: string, nombre: string, barrios: string, a: Acum | undefined, tel: { telefono: string | null } | undefined): FilaCliente => {
@@ -74,8 +74,9 @@ export default async function Comercial() {
     const entregas = [...(a?.entregas ?? [])].sort();
     const entrega = entregas.length ? entregas[entregas.length - 1] : null; // última entrega
     const sinEntrega = entrega ? dias(hoyStr, entrega) : null; // días desde su última entrega (null = todavía no se le entregó nada)
+    const curso = enCursoDe(a?.abiertos ?? []);
     return {
-      id, clienteId, nombre, barrios, ultimo, entrega, sinEntrega, enCurso: enCursoDe(a?.abiertos ?? []), pidioSemana: a?.semana ?? false,
+      id, clienteId, nombre, barrios, ultimo, horario: a?.horario ?? null, entrega, sinEntrega, enCurso: curso.texto, cursoPasado: curso.pasado, pidioSemana: a?.semana ?? false,
       montoUltimo: a ? a.montoUltimo : null, paq: a ? a.paqUltimo : null, pizzas: a ? a.pizzasUltimo : null, total: fechas.length,
       telefono: tel?.telefono ?? null, wa: tel ? enlaceWhatsApp(tel.telefono) : null,
     };

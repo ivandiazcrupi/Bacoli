@@ -10,7 +10,7 @@ import { coincideNumero } from "@/lib/filtroNumero";
 import { FiltroLista, SEP } from "../cuentas/FiltroLista";
 export type FilaCliente = {
   id: string; clienteId: string; nombre: string; barrios: string;
-  ultimo: string | null; entrega: string | null; sinEntrega: number | null; enCurso: string | null; pidioSemana: boolean;
+  ultimo: string | null; horario: string | null; cursoPasado: boolean; entrega: string | null; sinEntrega: number | null; enCurso: string | null; pidioSemana: boolean;
   montoUltimo: number | null; paq: number | null; pizzas: number | null; total: number; telefono: string | null; wa: string | null;
 };
 
@@ -45,7 +45,7 @@ const entradaFiltro = "h-7 w-full min-w-0 rounded border border-stone-300 bg-whi
 // Cuadrado aparte "no pidieron esta semana": APAGADO por pedido del dueño ("luego lo activamos de nuevo"). Poner true para volver a verlo.
 const MOSTRAR_SIN_PEDIDO_SEMANA = false;
 
-type Col = "nombre" | "ultimo" | "entrega" | "sinEntrega" | "pidio" | "montoUltimo";
+type Col = "nombre" | "ultimo" | "horario" | "entrega" | "sinEntrega" | "pidio" | "montoUltimo";
 
 // Tarjetas minimalistas: blancas, con el número en color (verde = pidieron, rojo = hay clientes sin pedir). La elegida se pinta en gris oscuro.
 const COLOR_NUM: Record<string, string> = { neutro: "text-stone-900", apagado: "text-stone-300", verde: "text-verde-700", amarillo: "text-[#a07c0a]", naranja: "text-[#c2570c]", rojo3: "text-rojo-700", rojo4: "text-rojo-800" };
@@ -76,14 +76,15 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
   // Filtros de la tabla (como los de Cuenta corriente): arriba de cada columna.
   const [fCliente, setFCliente] = usarEstadoPersistente("fCliente", "");   // varios clientes (unidos con SEP)
   const [fUltimo, setFUltimo] = usarEstadoPersistente("fUltimo", "");   // fecha del último pedido
+  const [fHorario, setFHorario] = usarEstadoPersistente("fHorario", ""); // hora de carga (solo pedidos de hoy)
   const [fEntrega, setFEntrega] = usarEstadoPersistente("fEntrega", "");  // fecha de la última entrega
   const [fSin, setFSin] = usarEstadoPersistente("fSin", "");           // días sin entrega, número: ej. 15, >15, <=7
   const [fPidio, setFPidio] = usarEstadoPersistente("fPidio", "");       // qué pidió: texto, ej. "pizzas" o "25"
   const [fPaq, setFPaq] = usarEstadoPersistente("fPaq", "");
   const [sinSemana, setSinSemana] = usarEstadoPersistente("sinSemana", false); // solo los que todavía no pidieron esta semana
   const [fContacto, setFContacto] = usarEstadoPersistente("fContacto", ""); // varios (unidos con SEP)
-  const hayFiltros = !!(fCliente || fUltimo.trim() || fEntrega.trim() || fSin.trim() || fPidio.trim() || fPaq.trim() || fContacto);
-  const quitarFiltros = () => { setFCliente(""); setFUltimo(""); setFEntrega(""); setFSin(""); setFPidio(""); setFPaq(""); setFContacto(""); };
+  const hayFiltros = !!(fCliente || fUltimo.trim() || fHorario.trim() || fEntrega.trim() || fSin.trim() || fPidio.trim() || fPaq.trim() || fContacto);
+  const quitarFiltros = () => { setFCliente(""); setFUltimo(""); setFHorario(""); setFEntrega(""); setFSin(""); setFPidio(""); setFPaq(""); setFContacto(""); };
   const elegir = (k: Filtro) => setFiltro(k); // al tocar una tarjeta solo cambia la tabla: la pantalla no se mueve
 
   // Lo que dicen el buscador y los filtros de las columnas, sin mirar la tarjeta elegida: de acá salen los números de las tarjetas.
@@ -93,12 +94,13 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
       if (!palabras.every((w) => `${f.nombre} ${f.barrios}`.toLowerCase().includes(w))) return false;
       if (fCliente && !fCliente.split(SEP).includes(f.nombre)) return false;
       if (fUltimo.trim() && !fechaCorta(f.ultimo).includes(fUltimo.trim())) return false;
+      if (fHorario.trim() && !(f.horario ?? "").includes(fHorario.trim())) return false;
       if (fEntrega.trim() && !fechaCorta(f.entrega).includes(fEntrega.trim())) return false;
       if (!coincideNumero(f.sinEntrega, fSin) || !textoPidio(f).includes(fPidio.trim().toLowerCase()) || !coincideNumero(f.montoUltimo, fPaq)) return false;
       if (fContacto && !fContacto.split(SEP).includes(estadoContacto(f))) return false;
       return true;
     });
-  }, [filas, q, fCliente, fUltimo, fEntrega, fSin, fPidio, fPaq, fContacto]);
+  }, [filas, q, fCliente, fUltimo, fHorario, fEntrega, fSin, fPidio, fPaq, fContacto]);
 
   // "Clientes que no pidieron esta semana": va aparte de los grupos de abajo; al prenderlo, tarjetas y tabla trabajan solo con esos.
   const sinPedirSemana = useMemo(() => base.filter((f) => !f.pidioSemana).length, [base]);
@@ -115,6 +117,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
     const clave = (f: FilaCliente): string | number => {
       if (orden.col === "nombre") return f.nombre.toLowerCase();
       if (orden.col === "ultimo") return f.ultimo ?? "";
+      if (orden.col === "horario") return f.horario ?? "";
       if (orden.col === "entrega") return f.entrega ?? "";
       if (orden.col === "sinEntrega" && f.enCurso !== null) return -1; // con pedido en curso van al final: los primeros son los que hay que llamar
       if (orden.col === "pidio") return f.paq === null ? -Infinity : (f.paq ?? 0) * 2 + (f.pizzas ?? 0); // paquetes (×2) + pizzas: más pidió, más arriba
@@ -132,7 +135,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
     </button>
   );
   const nombres = useMemo(() => [...new Set(filas.map((f) => f.nombre))].sort((a, b) => a.localeCompare(b, "es")), [filas]);
-  const GRILLA = "grid-cols-[minmax(230px,2.4fr)_104px_104px_118px_112px_130px_130px]";
+  const GRILLA = "grid-cols-[minmax(230px,2.4fr)_104px_84px_104px_118px_112px_130px_130px]";
 
   return (
     <div className="space-y-4">
@@ -178,11 +181,12 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
 
       {/* Tabla de clientes */}
       <div className="overflow-x-auto rounded-lg border border-stone-300 bg-white">
-        <div className="min-w-[1080px]">
+        <div className="min-w-[1170px]">
           <div className="border-b border-stone-300 bg-crema-100">
           <div className={`grid items-center gap-x-3 px-4 pt-2.5 text-center text-[11px] font-semibold uppercase tracking-wide text-stone-500 ${GRILLA}`}>
             <Titulo col="nombre">{vista === "clientes" ? "Cliente" : "Cliente · sucursal"}</Titulo>
             <Titulo col="ultimo" ayuda="Fecha del último pedido cargado.">Último pedido</Titulo>
+            <Titulo col="horario" ayuda="Hora en que se cargó el último pedido. Solo se completa con los pedidos de HOY: mañana vuelve a quedar vacío.">Horario</Titulo>
             <Titulo col="entrega" ayuda="Fecha de la última vez que se le entregó.">Última entrega</Titulo>
             <Titulo col="sinEntrega" ayuda="Días que pasaron desde su última ENTREGA. Es el que cuenta: verde hasta 7 días, amarillo hasta 30 y rojo más de 30.">Sin entrega (días)</Titulo>
             <Titulo col="pidio" ayuda="Lo que pidió en su último pedido, tal como lo pidió: paquetes (prepizzas y combos) y pizzas (por unidad).">Qué pidió</Titulo>
@@ -192,6 +196,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
             <div className={`grid items-center gap-x-3 px-4 pb-2.5 pt-1.5 ${GRILLA}`}>
               <FiltroLista varios titulo="Cliente" opciones={nombres} valor={fCliente} onCambio={(v) => { setFCliente(v); if (v) setFiltro("todos"); }} />
               <input aria-label="Filtrar último pedido" value={fUltimo} onChange={(e) => setFUltimo(e.target.value)} placeholder="Ej: 03/10" className={entradaFiltro} />
+              <input aria-label="Filtrar horario" value={fHorario} onChange={(e) => setFHorario(e.target.value)} placeholder="Ej: 14" className={entradaFiltro} />
               <input aria-label="Filtrar última entrega" value={fEntrega} onChange={(e) => setFEntrega(e.target.value)} placeholder="Ej: 03/10" className={entradaFiltro} />
               <input aria-label="Filtrar días sin entrega" value={fSin} onChange={(e) => setFSin(e.target.value)} placeholder="Ej: >15" title="Número exacto o con signo: 15, >15, >=15, <7" className={entradaFiltro} />
               <input aria-label="Filtrar lo que pidió" value={fPidio} onChange={(e) => setFPidio(e.target.value)} placeholder="Ej: pizzas" title="Escribí parte del texto: pizzas, paquetes, 25…" className={entradaFiltro} />
@@ -207,9 +212,10 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
                 {f.barrios && <span className="block truncate text-[11.5px] leading-tight text-stone-500">{f.barrios}</span>}
               </span>
               <span className="tabular-nums text-stone-600">{fechaCorta(f.ultimo)}</span>
+              <span className="tabular-nums font-semibold text-stone-800" title="Hora en que se cargó su último pedido (solo hoy)">{f.horario ?? <span className="font-normal text-stone-300">—</span>}</span>
               <span className="tabular-nums text-stone-600">{fechaCorta(f.entrega)}</span>
               <span>
-                {f.enCurso !== null ? <span className={`text-[12.5px] font-medium ${f.enCurso.startsWith("Sin marcar") ? "text-[#8a6a05]" : "text-stone-500"}`} title={`Ya tiene un pedido en curso: no hace falta llamarlo.${f.sinEntrega !== null ? ` Su última entrega fue hace ${f.sinEntrega} días.` : ""}`}>{f.enCurso}</span>
+                {f.enCurso !== null ? <span className={`text-[12.5px] font-medium ${f.cursoPasado ? "text-[#8a6a05]" : "text-stone-500"}`} title={`Fecha de entrega de su pedido en curso${f.cursoPasado ? " (ya pasó y falta marcar la entrega)" : ""}: no hace falta llamarlo.${f.sinEntrega !== null ? ` Su última entrega fue hace ${f.sinEntrega} días.` : ""}`}>{f.enCurso}</span>
                   : f.sinEntrega === null ? <span className="rounded-full bg-crema-100 px-2.5 py-0.5 text-[12px] font-semibold text-stone-500" title="Todavía no se le entregó ningún pedido">Sin entregas</span>
                   : <span className={`inline-block min-w-[44px] rounded-full px-2.5 py-0.5 text-[14px] font-bold tabular-nums ${f.sinEntrega >= 30 ? "bg-rojo-50 text-rojo-700" : f.sinEntrega > 15 ? "bg-[#fdeedd] text-[#b4530a]" : f.sinEntrega > 7 ? "bg-[#fdf8e3] text-[#8a6a05]" : "bg-verde-50 text-verde-800"}`}>{f.sinEntrega === 0 ? "Hoy" : f.sinEntrega}</span>}
               </span>
