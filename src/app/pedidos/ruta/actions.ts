@@ -26,12 +26,11 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
   if (capacidad !== null && capacidad < 1) return { error: "La capacidad tiene que ser mayor a 0 (o dejarla vacía = sin tope).", valores };
 
   // El costo de logística por día ya seteado de este vehículo (si no viene el campo, se conserva).
-  const textoCosto = formData.has("costo") ? String(formData.get("costo") ?? "").trim() : undefined;
-  const costo = textoCosto === undefined ? undefined : textoCosto ? leerMonto(textoCosto) : null;
-  if (costo !== undefined && textoCosto && (costo === null || costo < 0)) return { error: "El costo de logística tiene que ser un monto válido (o dejarlo vacío para cargarlo a mano cada día).", valores };
+  // El costo se define por día de la semana (ver abajo); el costo único de antes queda vacío (cada día lo trae cargado).
+  const costo = formData.has("porDia") ? null : undefined;
   // Costos propios de ciertos días de la semana (ej. miércoles y jueves); vacío = ese día usa el costo de siempre.
   let costosPorDia: Record<string, number> | undefined;
-  if (formData.has("costo")) {
+  if (formData.has("porDia")) {
     costosPorDia = {};
     for (const d of DIAS_COSTO) {
       const t = String(formData.get(`dia_${d.n}`) ?? "").trim();
@@ -49,7 +48,7 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
   if (vehiculoId) {
     await db.vehiculo.update({ where: { id: vehiculoId }, data: { nombre, capacidad, ...datosCosto } });
     // Al cambiar el costo del vehículo se aplica directo a TODAS sus hojas de ruta (también las anteriores): la hoja recalcula el costo por unidad.
-    if (formData.has("costo")) {
+    if (formData.has("porDia")) {
       const v = (await db.vehiculo.findUnique({ where: { id: vehiculoId }, select: { costoLogistico: true, costosPorDia: true } }))!;
       const listos = new Set((await db.diaListo.findMany({ select: { fecha: true } })).map((d) => d.fecha.getTime())); // las hojas ya "listas" no se tocan: ya pasaron por la aprobación
       const salidas = await db.salida.findMany({ where: { vehiculoId }, select: { id: true, fecha: true } });

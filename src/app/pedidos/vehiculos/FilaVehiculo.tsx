@@ -11,7 +11,7 @@ import { cambiarActivoVehiculo, eliminarVehiculo, guardarVehiculo } from "../rut
 export type DatosVehiculo = { id: string; nombre: string; costosPorDia?: Record<string, number>; capacidad: string; costo: string; activo: boolean };
 
 const COLUMNAS = "lg:grid-cols-[2fr_1.4fr_23rem]";
-const COLUMNAS_COSTO = "lg:grid-cols-[2fr_1.2fr_1.3fr_1.3fr_23rem]";
+const COLUMNAS_COSTO = COLUMNAS;
 const campo = `${estiloCampo} mt-0 py-3 text-base`;
 const boton = "rounded-md px-4 py-3 text-sm font-semibold shadow-sm";
 const etiquetaChica = "mb-0.5 block text-xs font-semibold text-stone-600 lg:hidden";
@@ -19,7 +19,7 @@ const etiquetaChica = "mb-0.5 block text-xs font-semibold text-stone-600 lg:hidd
 export function EncabezadoVehiculos({ verCosto }: { verCosto?: boolean }) {
   return (
     <div className={`hidden gap-3 px-5 py-3.5 lg:grid ${cabeceraTabla} ${verCosto ? COLUMNAS_COSTO : COLUMNAS}`}>
-      <span>Vehículo</span><span>Capacidad máxima (paquetes)</span>{verCosto && <><span>Costo de logística por día</span><span>Costo + IVA 21%</span></>}<span className="w-[23rem]" />
+      <span>Vehículo</span><span>Capacidad máxima (paquetes)</span><span className="w-[23rem]" />
     </div>
   );
 }
@@ -30,10 +30,7 @@ export function FilaVehiculo({ vehiculo, verCosto }: { vehiculo?: DatosVehiculo;
   const [estadoBorrar, borrar] = useActionState(eliminarVehiculo, undefined);
   const v = (c: "nombre" | "capacidad" | "costo") => estado?.valores?.[c] ?? vehiculo?.[c] ?? "";
   const activo = vehiculo?.activo ?? true;
-  const [costo, setCosto] = useState(estado?.valores?.costo ?? milesDeBase(vehiculo?.costo));
-  const costoNum = costo.trim() ? leerMonto(costo) : null;
-  const conIva = costoNum === null ? null : conIvaLogistica(costoNum);
-  const [porDia, setPorDia] = useState<Record<string, string>>(() => Object.fromEntries(DIAS_COSTO.map((d) => [String(d.n), vehiculo?.costosPorDia?.[String(d.n)] !== undefined ? milesDeBase(String(vehiculo.costosPorDia[String(d.n)])) : ""])));
+  const [porDia, setPorDia] = useState<Record<string, string>>(() => Object.fromEntries(DIAS_COSTO.map((d) => { const propio = vehiculo?.costosPorDia?.[String(d.n)]; return [String(d.n), propio !== undefined ? milesDeBase(String(propio)) : milesDeBase(vehiculo?.costo)]; })));
   const propios = DIAS_COSTO.filter((d) => porDia[String(d.n)]?.trim());
 
   return (
@@ -50,27 +47,21 @@ export function FilaVehiculo({ vehiculo, verCosto }: { vehiculo?: DatosVehiculo;
         </label>
         {verCosto && (
           <>
-            <label className="min-w-0">
-              <span className={etiquetaChica}>Costo de logística por día</span>
-              <CampoMonto name="costo" aria-label="Costo de logística por día" placeholder="Se carga cada día" valor={costo} onValor={setCosto} className={campo} />
-            </label>
-            <div className="min-w-0 lg:text-center">
-              <span className={etiquetaChica}>Costo + IVA 21%</span>
-              <p className="text-base font-semibold tabular-nums text-stone-900" title="Se calcula solo: es el costo que se usa en la hoja de ruta">{conIva === null ? "—" : formatoPesos(conIva)}</p>
-            </div>
-            <details open={propios.length > 0} className="order-last col-span-full rounded-md border border-stone-300 bg-white/60 px-3 py-2">
+            <input type="hidden" name="porDia" value="1" />
+            <details open className="order-last col-span-full rounded-md border border-stone-300 bg-white/60 px-3 py-2">
               <summary className="cursor-pointer text-sm font-semibold text-stone-700">
-                Costo distinto según el día{" "}
+                Costo de logística por día{" "}
                 <span className="font-normal text-stone-500">
-                  {propios.length === 0 ? "· todos los días igual" : `· ${propios.map((d) => `${d.corto} ${formatoPesos(leerMonto(porDia[String(d.n)]) ?? 0)}`).join(" · ")}`}
+                  {propios.length === 0 ? "· sin cargar" : `· ${propios.map((d) => `${d.corto} ${formatoPesos(leerMonto(porDia[String(d.n)]) ?? 0)}`).join(" · ")}`}
                 </span>
               </summary>
-              <p className="mt-2 text-xs text-stone-600">Escribí el costo (sin IVA) solo en los días que cambian; los que dejes vacíos usan el costo de arriba.</p>
+              <p className="mt-2 text-xs text-stone-600">Escribí el costo de cada día SIN IVA (abajo de cada casillero se ve con el IVA 21%). Un día vacío = se carga a mano en la hoja de ruta cuando sale esa camioneta.</p>
               <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {DIAS_COSTO.map((d) => (
                   <label key={d.n} className="min-w-0">
                     <span className="mb-0.5 block text-xs font-semibold text-stone-600">{d.largo}</span>
-                    <CampoMonto name={`dia_${d.n}`} aria-label={`Costo del ${d.largo.toLowerCase()}`} placeholder={costo || "Igual"} valor={porDia[String(d.n)]} onValor={(t) => setPorDia((p) => ({ ...p, [String(d.n)]: t }))} className={campo} />
+                    <CampoMonto name={`dia_${d.n}`} aria-label={`Costo del ${d.largo.toLowerCase()}`} placeholder="Sin cargar" valor={porDia[String(d.n)]} onValor={(t) => setPorDia((p) => ({ ...p, [String(d.n)]: t }))} className={campo} />
+                    {porDia[String(d.n)]?.trim() && <span className="mt-0.5 block text-xs text-stone-500">Con IVA {formatoPesos(conIvaLogistica(leerMonto(porDia[String(d.n)]) ?? 0))}</span>}
                   </label>
                 ))}
               </div>
