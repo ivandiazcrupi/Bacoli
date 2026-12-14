@@ -9,7 +9,8 @@ import { exigirOficina } from "@/lib/session";
 import { filasDelPeriodo, mesAnterior, mesSiguiente, nombreMes, resumenDe } from "@/lib/vendedores";
 import { CONTENEDOR_PEDIDOS } from "../../../pedidos/Encabezado";
 import { PantallaBloqueada } from "../Bloqueo";
-import { CambiosRecientes } from "../CambiosRecientes";
+import { ComisionesIva } from "../ComisionesIva";
+import { TopClientes, type TopCliente } from "../TopClientes";
 import { ClientesDelVendedor } from "../ClientesDelVendedor";
 import { EncabezadoFicha } from "../EncabezadoFicha";
 import { BotonSalir, CambiarClave } from "../Formularios";
@@ -46,6 +47,13 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
     const c = porCliente.get(x.clienteId) ?? { pedidos: 0, neto: 0 };
     c.pedidos += 1; c.neto += x.neto; porCliente.set(x.clienteId, c);
   }
+  const topClientes = new Map<string, TopCliente>();
+  for (const x of propias) {
+    if (x.estado !== "ENTREGADO") continue;
+    const c = topClientes.get(x.clienteId) ?? { clienteId: x.clienteId, nombre: x.cliente, pedidos: 0, neto: 0, total: 0 };
+    c.pedidos += 1; c.neto += x.neto; c.total += x.total; topClientes.set(x.clienteId, c);
+  }
+  const totalConIva = propias.filter((x) => x.estado === "ENTREGADO").reduce((t, x) => t + x.total, 0);
   const clientes = suyos
     .map((c) => { const d = porCliente.get(c.id); const neto = d?.neto ?? 0; return { ...c, pedidos: d?.pedidos ?? 0, neto, comision: (neto * pct) / 100 }; })
     .sort((a, b) => b.neto - a.neto || a.nombre.localeCompare(b.nombre, "es"));
@@ -87,14 +95,21 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
           ))}
         </section>
 
-        <ClientesDelVendedor vendedorId={id} nombre={vendedor.nombre} activo={vendedor.activo} desdeInicial={desdeInicial} clientes={clientes} candidatos={candidatos} />
+        <TopClientes titulo={`Los 10 mejores clientes de ${vendedor.nombre}`} clientes={[...topClientes.values()]} base={r.neto} />
 
-        <section className="space-y-3">
-          <h2 className="!border-0 text-lg font-semibold">Pedidos de {nombreMes(mes)}</h2>
-          <TablaPedidosVendedor filas={propias} pct={pct} comision modo="oficina" />
-        </section>
+        <ComisionesIva pct={pct} neto={r.neto} total={totalConIva} />
 
-        <CambiosRecientes />
+        <details className="group rounded-xl border border-stone-300 bg-white">
+          <summary className="cursor-pointer select-none px-6 py-4 text-[15px] font-semibold text-stone-700 hover:text-stone-900">Administrar sus clientes ({suyos.length}) · agregar y quitar</summary>
+          <div className="border-t border-stone-200 p-5">
+            <ClientesDelVendedor vendedorId={id} nombre={vendedor.nombre} activo={vendedor.activo} desdeInicial={desdeInicial} clientes={clientes} candidatos={candidatos} />
+          </div>
+        </details>
+
+        <details className="rounded-xl border border-stone-300 bg-white">
+          <summary className="cursor-pointer select-none px-6 py-4 text-[15px] font-semibold text-stone-700 hover:text-stone-900">Pedidos de {nombreMes(mes)} ({propias.length})</summary>
+          <div className="border-t border-stone-200 p-2"><TablaPedidosVendedor filas={propias} pct={pct} comision modo="oficina" /></div>
+        </details>
 
         <div className="flex flex-wrap items-center justify-end gap-6 border-t border-stone-200 pt-4"><CambiarClave />{!(await esGerente()) && <BotonSalir />}</div>
       </main>

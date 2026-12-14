@@ -9,6 +9,7 @@ import { CONTENEDOR_PEDIDOS } from "../../pedidos/Encabezado";
 import { EncabezadoComercial } from "../EncabezadoComercial";
 import { PantallaBloqueada } from "./Bloqueo";
 import { BotonImportar } from "./Formularios";
+import { TopClientes, type TopCliente } from "./TopClientes";
 import { TablaResumen, type ResumenVendedor } from "./TablaResumen";
 
 const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold hover:border-stone-600";
@@ -46,6 +47,13 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
     return { id: v.id, nombre: v.nombre, letra: letras[v.id], pct, activo: v.activo, clientes: v._count.clientes, neto: r.neto, comision: r.comision };
   });
   const entFabrica = filasMes.filter((x) => x.vendedorId === null && x.estado === "ENTREGADO");
+  const porCli = new Map<string, TopCliente>();
+  for (const x of filasMes) {
+    if (x.estado !== "ENTREGADO" || !x.vendedorId) continue;
+    const c = porCli.get(x.clienteId) ?? { clienteId: x.clienteId, nombre: x.cliente, pedidos: 0, neto: 0, total: 0, vendedor: vendedores.find((v) => v.id === x.vendedorId)?.nombre };
+    c.pedidos += 1; c.neto += x.neto; c.total += x.total; porCli.set(x.clienteId, c);
+  }
+  const baseVendedores = resumen.reduce((t, v) => t + v.neto, 0);
   const fabrica = { clientes: fabricaClientes, neto: entFabrica.reduce((t, x) => t + x.neto, 0) };
 
   return (
@@ -70,7 +78,10 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
         {[...grupos.values()].map((g) => <BotonImportar key={g.nombre} comisionista={g.nombre} clientes={g.clientes} pct={g.pct ? String(g.pct).replace(".", ",") : ""} />)}
 
         {vendedores.length > 0 ? (
-          <TablaResumen mes={mes} vendedores={resumen} fabrica={fabrica} />
+          <>
+            <TablaResumen mes={mes} vendedores={resumen} fabrica={fabrica} />
+            <TopClientes titulo="Los 10 mejores clientes de los vendedores" clientes={[...porCli.values()]} base={baseVendedores} conVendedor />
+          </>
         ) : (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white px-6 py-12 text-center text-stone-500">Todavía no hay vendedores. Con “+ Nuevo vendedor” cargás el primero.</p>
         )}
