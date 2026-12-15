@@ -754,3 +754,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Solapa LEADS más legible (pedido del dueño)
 - En Comercial, LEADS ya no es un recuadro punteado y chico: es una solapa **igual a las demás** (mismo tamaño y letra), solo que queda **pegada a la derecha** (`suave` en `PestanasSeccion` = `ml-auto`).
+- **LEADS, ajuste:** va **justo después de ESTADÍSTICAS** (ya no pegada a la derecha de todo), con un pequeño espacio, letra gris más clara y fondo gris suave, para notar que es distinta sin que llame la atención. Reemplaza lo de "pegada a la derecha".
