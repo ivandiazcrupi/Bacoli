@@ -279,7 +279,7 @@ export type ResultadoCompletar = { ok: boolean; mensaje: string };
 /**
  * CARGA ÚNICA (pedido del dueño): relee los mails de los últimos `dias` días y completa los pedidos de la tienda que ya están cargados
  * con lo que el mail trae (nombre, apellido, dirección, teléfono, email, barrio y fecha real). Solo llena lo que está VACÍO: nunca pisa lo
- * que ya se cargó o corrigió a mano. No crea pedidos: las órdenes que están en los mails pero no en el sistema solo se listan.
+ * que ya se cargó o corrigió a mano. Las órdenes de los mails que no están en el sistema se cargan completas si traen datos del comprador.
  */
 export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCompletar> {
   if (!casillaConfigurada()) return { ok: false, mensaje: "Falta conectar la casilla de Gmail (GMAIL_USUARIO, GMAIL_CLAVE_APP, GMAIL_ETIQUETA)." };
@@ -309,13 +309,24 @@ export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCo
     if (Object.keys(datos).length) { await db.pedido.update({ where: { id: p.id }, data: datos }); completados++; }
     else sinCambios++;
   }
+  // Las órdenes que están en los mails y NO en el sistema se cargan completas (con nombre, dirección, etc.) si el mail trae datos del comprador.
+  // No se cargan: las que Empretienda avisó que caducaron, las que no traen datos del comprador, ni las anteriores a EMPRETIENDA_DESDE.
   const cargadas = new Set((await db.pedido.findMany({ where: { origen: "WEB", webOrden: { in: ordenes.map((o) => o.orden) } }, select: { webOrden: true } })).map((p) => p.webOrden));
-  const faltan = ordenes.filter((o) => !cargadas.has(o.orden)).map((o) => `#${o.orden}`);
+  const desde = Number(process.env.EMPRETIENDA_DESDE ?? "");
+  const caducadas = new Set(lectura.caducadas);
+  const faltan = ordenes.filter((o) => !cargadas.has(o.orden) && !(Number.isFinite(desde) && Number(o.orden) < desde));
+  const conDatos = (o: OrdenNueva) => !!(o.direccion || o.telefono || o.email);
+  const aCargar = faltan.filter((o) => !caducadas.has(o.orden) && conDatos(o)).sort((a, b) => Number(a.orden) - Number(b.orden));
+  const sinDatosFaltan = faltan.filter((o) => !caducadas.has(o.orden) && !conDatos(o));
+  const creados = await crearPedidosWeb(aCargar);
   return {
-    ok: true,
+    ok: creados.ok,
     mensaje: `Revisé ${lectura.leidos} mails (últimos ${dias} días). Completé ${completados} pedido${completados === 1 ? "" : "s"}${fechas ? ` (corregí la fecha de ${fechas})` : ""}.` +
       (sinCambios ? ` ${sinCambios} ya tenían todos los datos.` : "") +
       (sinDatos ? ` ${sinDatos} tienen un mail sin datos del comprador: no los toqué (esos se completan con el listado de Empretienda).` : "") +
-      (faltan.length ? ` En los mails hay ${faltan.length} órdenes que no están cargadas en el sistema (no las cargué): ${faltan.slice(0, 15).join(", ")}${faltan.length > 15 ? "…" : ""}.` : ""),
+      (creados.nuevos ? ` Cargué ${creados.nuevos} pedido${creados.nuevos === 1 ? " nuevo" : "s nuevos"} que faltaban (${aCargar.slice(0, 15).map((o) => `#${o.orden}`).join(", ")}${aCargar.length > 15 ? "…" : ""}).` : " No faltaba cargar ningún pedido con datos.") +
+      (sinDatosFaltan.length ? ` No cargué ${sinDatosFaltan.length} órdenes sin datos del comprador (${sinDatosFaltan.slice(0, 10).map((o) => `#${o.orden}`).join(", ")}${sinDatosFaltan.length > 10 ? "…" : ""}).` : "") +
+      (caducadas.size ? " Ignoré las órdenes caducadas." : "") +
+      (creados.ok ? "" : ` ${creados.mensaje}`),
   };
 }
