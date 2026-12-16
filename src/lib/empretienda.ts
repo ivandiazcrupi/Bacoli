@@ -295,6 +295,7 @@ export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCo
   for (const p of pedidos) {
     const o = porOrden.get(p.webOrden ?? "");
     if (!o) continue;
+    if (!o.direccion && !o.telefono && !o.email) { sinDatos++; continue; } // mail sin datos del comprador: no se toca nada de ese pedido (ni la fecha)
     const datos: Record<string, string | Date> = {};
     const nombre = mayus((o.cliente ?? "").replace(/\(\s*x\d+\s*\)/i, "").trim());
     const direccion = limpiarDireccion(o.direccion ?? "");
@@ -306,7 +307,6 @@ export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCo
     if ((!p.webBarrio || p.webBarrio === "CABA") && o.localidad && mayus(o.localidad) !== "CABA") datos.webBarrio = mayus(o.localidad);
     if (o.fecha && Math.abs(o.fecha.getTime() - p.creadoEn.getTime()) > 60_000) { datos.creadoEn = o.fecha; fechas++; }
     if (Object.keys(datos).length) { await db.pedido.update({ where: { id: p.id }, data: datos }); completados++; }
-    else if (!o.direccion && !o.telefono && !o.email) sinDatos++;
     else sinCambios++;
   }
   const cargadas = new Set((await db.pedido.findMany({ where: { origen: "WEB", webOrden: { in: ordenes.map((o) => o.orden) } }, select: { webOrden: true } })).map((p) => p.webOrden));
@@ -315,7 +315,7 @@ export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCo
     ok: true,
     mensaje: `Revisé ${lectura.leidos} mails (últimos ${dias} días). Completé ${completados} pedido${completados === 1 ? "" : "s"}${fechas ? ` (corregí la fecha de ${fechas})` : ""}.` +
       (sinCambios ? ` ${sinCambios} ya tenían todos los datos.` : "") +
-      (sinDatos ? ` ${sinDatos} tienen un mail sin datos del comprador (esos se completan con el listado de Empretienda).` : "") +
+      (sinDatos ? ` ${sinDatos} tienen un mail sin datos del comprador: no los toqué (esos se completan con el listado de Empretienda).` : "") +
       (faltan.length ? ` En los mails hay ${faltan.length} órdenes que no están cargadas en el sistema (no las cargué): ${faltan.slice(0, 15).join(", ")}${faltan.length > 15 ? "…" : ""}.` : ""),
   };
 }
