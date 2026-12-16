@@ -94,7 +94,7 @@ const etiquetaAviso = (f: FilaComprobante) => (f.avisoPago ? `${f.avisoPago.spli
 const montoDe = (f: FilaComprobante) => (f.esNc ? -f.bruto : f.cubierta || f.anulado ? f.bruto : f.monto);
 const digitos = (t: string | null) => (t ?? "").replace(/\D/g, "");
 
-// Razones sociales chicas (pocas facturas): el botón "Sin las grandes" las saca de la hoja de Facturas para ver solo las grandes.
+// Razones sociales grandes (muchas facturas): el botón "Sacar las grandes" las oculta para ver solo las más chicas.
 const normalizarRazon = (t: string) => " " + t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim() + " ";
 const RAZONES_GRANDES = ["GASTRONOMIA EMPRENDIMIENTOS", "DELIVERY HERO", "INC S.A.", "SUPERMERCADOS EL ABASTECEDOR", "JOSIMAR", "LA YUNGERE", "HIPODROMO DE PALERMO", "GENOVESA"].map(normalizarRazon);
 const esRazonGrande = (razon?: string) => { if (!razon) return false; const t = normalizarRazon(razon); return RAZONES_GRANDES.some((r) => t.includes(r)); };
