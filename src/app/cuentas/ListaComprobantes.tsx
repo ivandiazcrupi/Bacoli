@@ -361,7 +361,7 @@ export function ListaComprobantes({ filas, tipo, acciones, vistaInicial = "todas
               <input type="checkbox" aria-label="Elegir todos los pendientes de la lista" checked={pagables.length > 0 && pagables.every((f) => elegidas.has(f.id))} onChange={() => setElegidas(pagables.every((f) => elegidas.has(f.id)) ? new Set() : new Set(pagables.map((f) => f.id)))} className="h-4 w-4 accent-[#026433]" />
               {visibles.map((c) => (
                 <button key={c.id} type="button" disabled={!c.ordena} onClick={() => ordenarPor(c.id)} className={`flex items-center justify-center gap-1 uppercase ${c.ordena ? "hover:text-stone-900" : "cursor-default"}`}>
-                  {c.id === "numero" ? (tipo === "FACTURA" ? "Factura" : tipo === "REMITO" ? "Remito" : "Comprobante") : c.id === "fecha" ? (tipo === "FACTURA" ? "Fecha factura" : tipo === "REMITO" ? "Fecha remito" : "Fecha") : c.id === "entrega" ? "Fecha entrega" : c.titulo}
+                  {c.id === "numero" ? (tipo === "FACTURA" ? "Factura" : tipo === "REMITO" ? "Remito" : "Comprobante") : c.id === "fecha" ? (tipo === "FACTURA" ? "Factura" : tipo === "REMITO" ? "Remito" : "Fecha") : c.id === "entrega" ? "Entrega" : c.titulo}
                   {orden.col === c.id && <span className="text-verde-700">{orden.asc ? "▲" : "▼"}</span>}
                 </button>
               ))}

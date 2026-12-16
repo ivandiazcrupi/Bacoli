@@ -761,3 +761,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Cuenta corriente: FECHA FACTURA / FECHA REMITO y FECHA ENTREGA (pedido del dueño; reemplaza PEDIDO/ENTREGA)
 - En **Facturas** las dos columnas de fecha son **FECHA FACTURA** (la de la factura de ARCA) y **FECHA ENTREGA**; en **Remitos**, **FECHA REMITO** (el día en que se emitió, `remitoEmitidoEn`; si todavía no se emitió, la del pedido) y **FECHA ENTREGA**. En la cuenta del cliente (mezcla) la primera se llama "Fecha". Se ordenan y filtran como antes (`filas.ts`, `ListaComprobantes.tsx`).
+- Los títulos de las columnas quedaron cortos para que se lean: **FACTURA · ENTREGA** (Facturas) y **REMITO · ENTREGA** (Remitos); siguen siendo las fechas de la factura/remito y de la entrega.
