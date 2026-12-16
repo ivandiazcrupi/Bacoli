@@ -273,3 +273,49 @@ export async function importarPedidosWeb(csvManual?: string): Promise<ResultadoI
   }
   return crearPedidosWeb(leerPlanilla(csv).filter((p) => Number(p.orden) >= desde).sort((a, b) => Number(a.orden) - Number(b.orden)));
 }
+
+export type ResultadoCompletar = { ok: boolean; mensaje: string };
+
+/**
+ * CARGA ÚNICA (pedido del dueño): relee los mails de los últimos `dias` días y completa los pedidos de la tienda que ya están cargados
+ * con lo que el mail trae (nombre, apellido, dirección, teléfono, email, barrio y fecha real). Solo llena lo que está VACÍO: nunca pisa lo
+ * que ya se cargó o corrigió a mano. No crea pedidos: las órdenes que están en los mails pero no en el sistema solo se listan.
+ */
+export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCompletar> {
+  if (!casillaConfigurada()) return { ok: false, mensaje: "Falta conectar la casilla de Gmail (GMAIL_USUARIO, GMAIL_CLAVE_APP, GMAIL_ETIQUETA)." };
+  const lectura = await leerOrdenesDeGmail(dias, 500);
+  if (!lectura.ok) return { ok: false, mensaje: lectura.mensaje };
+  const ordenes = await aplicarBarriosAprendidos(lectura.ordenes);
+  const pedidos = await db.pedido.findMany({
+    where: { origen: "WEB", estado: { not: "CANCELADO" }, webOrden: { in: ordenes.map((o) => o.orden) } },
+    select: { id: true, webOrden: true, creadoEn: true, webNombre: true, webApellido: true, webDireccion: true, webTelefono: true, webEmail: true, webBarrio: true },
+  });
+  const porOrden = new Map(ordenes.map((o) => [o.orden, o]));
+  let completados = 0, sinCambios = 0, sinDatos = 0, fechas = 0;
+  for (const p of pedidos) {
+    const o = porOrden.get(p.webOrden ?? "");
+    if (!o) continue;
+    const datos: Record<string, string | Date> = {};
+    const nombre = mayus((o.cliente ?? "").replace(/\(\s*x\d+\s*\)/i, "").trim());
+    const direccion = limpiarDireccion(o.direccion ?? "");
+    if ((!p.webNombre || p.webNombre === "SIN NOMBRE") && nombre) datos.webNombre = nombre;
+    if (!p.webApellido && o.apellido) datos.webApellido = mayus(o.apellido);
+    if (!p.webDireccion && direccion) datos.webDireccion = direccion;
+    if (!p.webTelefono && o.telefono) datos.webTelefono = o.telefono;
+    if (!p.webEmail && o.email) datos.webEmail = o.email.trim().toLowerCase();
+    if ((!p.webBarrio || p.webBarrio === "CABA") && o.localidad && mayus(o.localidad) !== "CABA") datos.webBarrio = mayus(o.localidad);
+    if (o.fecha && Math.abs(o.fecha.getTime() - p.creadoEn.getTime()) > 60_000) { datos.creadoEn = o.fecha; fechas++; }
+    if (Object.keys(datos).length) { await db.pedido.update({ where: { id: p.id }, data: datos }); completados++; }
+    else if (!o.direccion && !o.telefono && !o.email) sinDatos++;
+    else sinCambios++;
+  }
+  const cargadas = new Set((await db.pedido.findMany({ where: { origen: "WEB", webOrden: { in: ordenes.map((o) => o.orden) } }, select: { webOrden: true } })).map((p) => p.webOrden));
+  const faltan = ordenes.filter((o) => !cargadas.has(o.orden)).map((o) => `#${o.orden}`);
+  return {
+    ok: true,
+    mensaje: `Revisé ${lectura.leidos} mails (últimos ${dias} días). Completé ${completados} pedido${completados === 1 ? "" : "s"}${fechas ? ` (corregí la fecha de ${fechas})` : ""}.` +
+      (sinCambios ? ` ${sinCambios} ya tenían todos los datos.` : "") +
+      (sinDatos ? ` ${sinDatos} tienen un mail sin datos del comprador (esos se completan con el listado de Empretienda).` : "") +
+      (faltan.length ? ` En los mails hay ${faltan.length} órdenes que no están cargadas en el sistema (no las cargué): ${faltan.slice(0, 15).join(", ")}${faltan.length > 15 ? "…" : ""}.` : ""),
+  };
+}
