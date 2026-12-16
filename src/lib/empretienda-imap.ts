@@ -13,12 +13,13 @@ export type LecturaMails = {
   mensaje: string;
   ordenes: OrdenDeMail[];
   leidos: number; // mails que se revisaron
+  caducadas: string[]; // N° de las órdenes que Empretienda avisó que caducaron (no se pagaron)
   ilegibles: { asunto: string; fecha: string; texto: string }[]; // mails de la etiqueta de los que no se pudo sacar una orden
 };
 
 export const casillaConfigurada = () => !!(process.env.GMAIL_USUARIO && process.env.GMAIL_CLAVE_APP && process.env.GMAIL_ETIQUETA);
 
-const vacio = (mensaje: string): LecturaMails => ({ ok: false, mensaje, ordenes: [], leidos: 0, ilegibles: [] });
+const vacio = (mensaje: string): LecturaMails => ({ ok: false, mensaje, ordenes: [], leidos: 0, caducadas: [], ilegibles: [] });
 
 /** Lee los últimos `dias` días (hasta `maximo` mails) de la etiqueta y devuelve las órdenes que pudo interpretar. */
 export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<LecturaMails> {
@@ -31,6 +32,7 @@ export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<Lectu
   client.on("error", () => {}); // los errores de conexión se ven en el catch de abajo
   const ordenes = new Map<string, OrdenDeMail>();
   const ilegibles: LecturaMails["ilegibles"] = [];
+  const caducadas = new Set<string>();
   let leidos = 0;
   try {
     await client.connect();
@@ -44,7 +46,7 @@ export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<Lectu
           leidos++;
           if (!msg.source) continue;
           const mail = await simpleParser(msg.source);
-          if (/caducad/i.test(mail.subject ?? "")) continue; // "La orden #N ha caducado": no es un pedido
+          if (/caducad/i.test(mail.subject ?? "")) { const n = (mail.subject ?? "").match(/#\s*(\d+)/); if (n) caducadas.add(n[1]); continue; } // "La orden #N ha caducado": no es un pedido
           const html = typeof mail.html === "string" ? mail.html : "";
           const texto = html ? htmlATexto(html) : (mail.text ?? "");
           const delAsunto = (mail.subject ?? "").match(/#\s*(\d+)/)?.[1]; // si el cuerpo no trae el N°, se toma del asunto ("Tienes una nueva venta #123")
@@ -69,6 +71,7 @@ export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<Lectu
     mensaje: `Se revisaron ${leidos} ${leidos === 1 ? "mail" : "mails"} de la etiqueta y se entendieron ${ordenes.size} ${ordenes.size === 1 ? "orden" : "órdenes"}.`,
     ordenes: [...ordenes.values()].sort((a, b) => Number(a.orden) - Number(b.orden)),
     leidos,
+    caducadas: [...caducadas],
     ilegibles,
   };
 }
