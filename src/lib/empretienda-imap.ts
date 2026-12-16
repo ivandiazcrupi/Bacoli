@@ -13,13 +13,14 @@ export type LecturaMails = {
   mensaje: string;
   ordenes: OrdenDeMail[];
   leidos: number; // mails que se revisaron
+  muestras: { orden: string; texto: string }[]; // mails de órdenes sin datos del comprador (para ver cómo vienen)
   caducadas: string[]; // N° de las órdenes que Empretienda avisó que caducaron (no se pagaron)
   ilegibles: { asunto: string; fecha: string; texto: string }[]; // mails de la etiqueta de los que no se pudo sacar una orden
 };
 
 export const casillaConfigurada = () => !!(process.env.GMAIL_USUARIO && process.env.GMAIL_CLAVE_APP && process.env.GMAIL_ETIQUETA);
 
-const vacio = (mensaje: string): LecturaMails => ({ ok: false, mensaje, ordenes: [], leidos: 0, caducadas: [], ilegibles: [] });
+const vacio = (mensaje: string): LecturaMails => ({ ok: false, mensaje, ordenes: [], leidos: 0, caducadas: [], muestras: [], ilegibles: [] });
 
 /** Lee los últimos `dias` días (hasta `maximo` mails) de la etiqueta y devuelve las órdenes que pudo interpretar. */
 export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<LecturaMails> {
@@ -33,6 +34,7 @@ export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<Lectu
   const ordenes = new Map<string, OrdenDeMail>();
   const ilegibles: LecturaMails["ilegibles"] = [];
   const caducadas = new Set<string>();
+  const muestras: LecturaMails["muestras"] = [];
   let leidos = 0;
   try {
     await client.connect();
@@ -51,7 +53,13 @@ export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<Lectu
           const texto = html ? htmlATexto(html) : (mail.text ?? "");
           const delAsunto = (mail.subject ?? "").match(/#\s*(\d+)/)?.[1]; // si el cuerpo no trae el N°, se toma del asunto ("Tienes una nueva venta #123")
           const orden = leerMailOrden(texto) ?? (mail.text ? leerMailOrden(mail.text) : null) ?? (delAsunto ? leerMailOrden(`Orden: #${delAsunto}\n${texto}`) : null);
-          if (orden) ordenes.set(orden.orden, mail.date ? { ...orden, fecha: mail.date } : orden); // si una orden llegó dos veces, queda la última
+          if (orden) {
+            const conDatos = (o: { direccion: string; telefono: string; email: string }) => !!(o.direccion || o.telefono || o.email);
+            const previo = ordenes.get(orden.orden);
+            if (!conDatos(orden) && muestras.length < 3 && !muestras.some((m) => m.orden === orden.orden)) muestras.push({ orden: orden.orden, texto: texto.replace(/\n{2,}/g, "\n").slice(0, 1800) });
+            // si una orden llegó dos veces, queda la última, pero un mail CON datos no lo pisa uno sin datos
+            if (!(previo && conDatos(previo) && !conDatos(orden))) ordenes.set(orden.orden, mail.date ? { ...orden, fecha: mail.date } : orden);
+          }
           else ilegibles.push({ asunto: mail.subject ?? "(sin asunto)", fecha: mail.date ? mail.date.toISOString() : "", texto: texto.slice(0, 400) });
         }
       }
@@ -72,6 +80,7 @@ export async function leerOrdenesDeGmail(dias = 30, maximo = 400): Promise<Lectu
     ordenes: [...ordenes.values()].sort((a, b) => Number(a.orden) - Number(b.orden)),
     leidos,
     caducadas: [...caducadas],
+    muestras,
     ilegibles,
   };
 }

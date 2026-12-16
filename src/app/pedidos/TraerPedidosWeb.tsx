@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { traerPedidosWeb } from "./actions";
 
 const boton = "h-8 whitespace-nowrap rounded-md border border-stone-400 bg-white px-2.5 text-[12px] font-medium shadow-sm hover:bg-crema-100 disabled:opacity-50";
 
@@ -45,6 +46,18 @@ export function BotonTraerPedidos() {
           });
         }} />
       </label>
+      <button type="button" disabled={trabajando} className={boton} title="Trae ahora los pedidos nuevos de la tienda (también se hace solo cada 15 minutos)" onClick={() => {
+        empezar(async () => {
+          setMsg({ texto: "Trayendo los pedidos de la tienda…", ok: true });
+          try {
+            const r = await traerPedidosWeb();
+            setMsg({ texto: r.mensaje, ok: r.ok });
+            router.refresh();
+          } catch (err) {
+            setMsg({ texto: `No se pudo traer los pedidos (${(err as Error).message || "se cortó la conexión"}).`, ok: false });
+          }
+        });
+      }}>Traer pedidos ahora</button>
       {/* Carga única: relee los mails de los últimos 60 días y completa lo que falte (no pisa nada). Se puede sacar después de usarla. */}
       <button type="button" disabled={trabajando} className={boton} title="Una sola vez: lee los mails de Empretienda de los últimos 60 días y completa los datos que les falten a los pedidos ya cargados y carga los que falten con datos. No pisa nada." onClick={() => {
         if (!window.confirm("Esto lee los mails de Empretienda de los últimos 60 días y completa, en los pedidos de la tienda ya cargados, solo los datos que están vacíos (nombre, dirección, teléfono, email, barrio, fecha) y carga los pedidos que falten y sí traen datos del comprador. No pisa nada y no toca los mails sin datos ni los caducados. ¿Seguimos?")) return;

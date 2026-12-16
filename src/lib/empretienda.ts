@@ -327,6 +327,7 @@ export async function completarPedidosDesdeMails(dias = 60): Promise<ResultadoCo
       (creados.nuevos ? ` Cargué ${creados.nuevos} pedido${creados.nuevos === 1 ? " nuevo" : "s nuevos"} que faltaban (${aCargar.slice(0, 15).map((o) => `#${o.orden}`).join(", ")}${aCargar.length > 15 ? "…" : ""}).` : " No faltaba cargar ningún pedido con datos.") +
       (sinDatosFaltan.length ? ` No cargué ${sinDatosFaltan.length} órdenes sin datos del comprador (${sinDatosFaltan.slice(0, 10).map((o) => `#${o.orden}`).join(", ")}${sinDatosFaltan.length > 10 ? "…" : ""}).` : "") +
       (caducadas.size ? " Ignoré las órdenes caducadas." : "") +
-      (creados.ok ? "" : ` ${creados.mensaje}`),
+      (creados.ok ? "" : ` ${creados.mensaje}`) +
+      (sinDatos + sinDatosFaltan.length > 0 && lectura.muestras.length ? `\n\nAsí llega el mail de la orden #${lectura.muestras[0].orden} (sin datos que el sistema reconozca):\n${lectura.muestras[0].texto}` : ""),
   };
 }
