@@ -758,3 +758,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Al pagar, la observación vieja se limpia (pedido del dueño)
 - Al registrar un pago (Facturas, Remitos y cuenta del cliente) la observación anterior (ej. "cobrar el 12") **se borra**: queda solo lo que se escriba al pagar (ej. N° de OP), o vacía si no se escribe nada. Reemplaza lo de "Sin texto nuevo, queda la que había" (`registrarPagos`, `registrarPagosArca`).
+
+## Cuenta corriente: FECHA FACTURA / FECHA REMITO y FECHA ENTREGA (pedido del dueño; reemplaza PEDIDO/ENTREGA)
+- En **Facturas** las dos columnas de fecha son **FECHA FACTURA** (la de la factura de ARCA) y **FECHA ENTREGA**; en **Remitos**, **FECHA REMITO** (el día en que se emitió, `remitoEmitidoEn`; si todavía no se emitió, la del pedido) y **FECHA ENTREGA**. En la cuenta del cliente (mezcla) la primera se llama "Fecha". Se ordenan y filtran como antes (`filas.ts`, `ListaComprobantes.tsx`).

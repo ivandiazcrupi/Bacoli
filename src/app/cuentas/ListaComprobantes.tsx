@@ -71,8 +71,8 @@ const COLUMNAS: Columna[] = [
   { id: "razon", titulo: "Razón social", ancho: "minmax(262px,1.4fr)", filtro: "lista" },
   { id: "cliente", titulo: "Cliente", ancho: "minmax(200px,1.1fr)", ordena: true, filtro: "lista" },
   { id: "sucursal", titulo: "Sucursal", ancho: "118px", filtro: "lista" },
-  { id: "fecha", titulo: "Pedido", ancho: "62px", ordena: true, filtro: "texto" },
-  { id: "entrega", titulo: "Entrega", ancho: "62px", ordena: true, filtro: "texto" },
+  { id: "fecha", titulo: "Fecha", ancho: "74px", ordena: true, filtro: "texto" },
+  { id: "entrega", titulo: "Entrega", ancho: "74px", ordena: true, filtro: "texto" },
   { id: "monto", titulo: "Monto", ancho: "100px", ordena: true, filtro: "texto" },
   { id: "estado", titulo: "Estado", ancho: "176px", ordena: true, filtro: "estado" },
   { id: "pedido", titulo: "Ubicar", ancho: "72px", filtro: "pedido" },
@@ -361,7 +361,7 @@ export function ListaComprobantes({ filas, tipo, acciones, vistaInicial = "todas
               <input type="checkbox" aria-label="Elegir todos los pendientes de la lista" checked={pagables.length > 0 && pagables.every((f) => elegidas.has(f.id))} onChange={() => setElegidas(pagables.every((f) => elegidas.has(f.id)) ? new Set() : new Set(pagables.map((f) => f.id)))} className="h-4 w-4 accent-[#026433]" />
               {visibles.map((c) => (
                 <button key={c.id} type="button" disabled={!c.ordena} onClick={() => ordenarPor(c.id)} className={`flex items-center justify-center gap-1 uppercase ${c.ordena ? "hover:text-stone-900" : "cursor-default"}`}>
-                  {c.id === "numero" ? (tipo === "FACTURA" ? "Factura" : tipo === "REMITO" ? "Remito" : "Comprobante") : c.titulo}
+                  {c.id === "numero" ? (tipo === "FACTURA" ? "Factura" : tipo === "REMITO" ? "Remito" : "Comprobante") : c.id === "fecha" ? (tipo === "FACTURA" ? "Fecha factura" : tipo === "REMITO" ? "Fecha remito" : "Fecha") : c.id === "entrega" ? "Fecha entrega" : c.titulo}
                   {orden.col === c.id && <span className="text-verde-700">{orden.asc ? "▲" : "▼"}</span>}
                 </button>
               ))}
