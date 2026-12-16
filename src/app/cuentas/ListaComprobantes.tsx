@@ -94,6 +94,11 @@ const etiquetaAviso = (f: FilaComprobante) => (f.avisoPago ? `${f.avisoPago.spli
 const montoDe = (f: FilaComprobante) => (f.esNc ? -f.bruto : f.cubierta || f.anulado ? f.bruto : f.monto);
 const digitos = (t: string | null) => (t ?? "").replace(/\D/g, "");
 
+// Razones sociales chicas (pocas facturas): el botón "Sin las chicas" las saca de la hoja de Facturas para ver solo las grandes.
+const normalizarRazon = (t: string) => " " + t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim() + " ";
+const RAZONES_CHICAS = ["GASTRONOMIA EMPRENDIMIENTOS", "DELIVERY HERO", "INC S.A.", "SUPERMERCADOS EL ABASTECEDOR", "JOSIMAR", "LA YUNGERE", "HIPODROMO DE PALERMO", "GENOVESA"].map(normalizarRazon);
+const esRazonChica = (razon?: string) => { if (!razon) return false; const t = normalizarRazon(razon); return RAZONES_CHICAS.some((r) => t.includes(r)); };
+
 // Texto que se muestra (y por el que se filtra) en cada columna.
 function textoDe(f: FilaComprobante, c: ColId): string {
   switch (c) {
@@ -208,6 +213,7 @@ export function ListaComprobantes({ filas, tipo, acciones, vistaInicial = "todas
   const [ocultas, setOcultas] = useState<Set<ColId>>(new Set());
   const [verColumnas, setVerColumnas] = useState(false);
   const [cuantas, setCuantas] = usarEstadoPersistente("cuantas", POR_VEZ);
+  const [sinChicas, setSinChicas] = usarEstadoPersistente("sinChicas", false);
   const claveCols = `cc-columnas-v4-${tipo}`; // v2: se reinician las columnas que el navegador había guardado antes de unificar las hojas
 
   useEffect(() => {
@@ -223,12 +229,13 @@ export function ListaComprobantes({ filas, tipo, acciones, vistaInicial = "todas
 
   const visibles = disponibles.filter((c) => !ocultas.has(c.id));
   const grilla = `28px ${visibles.map((c) => c.ancho).join(" ")}`;
-  const hayFiltro = vista !== "todas" || Object.values(filtros).some((v) => v && v.trim());
+  const hayFiltro = vista !== "todas" || sinChicas || Object.values(filtros).some((v) => v && v.trim());
 
   // ¿La fila pasa la vista y los filtros? `omitir` deja afuera el filtro de una columna: sirve para armar las opciones de esa columna
   // como en Excel (las opciones de Observación son solo las de las filas que dejan pasar los demás filtros, p. ej. el cliente elegido).
   const cumple = (f: FilaComprobante, omitir?: ColId) => {
     if (f.hueco) return !hayFiltro;
+    if (sinChicas && esRazonChica(f.razon)) return false;
     if (vista === "sin-pagar" && (f.esNc || f.pagada || f.cubierta || f.anulado)) return false;
     if (vista === "pagadas" && (f.esNc || !(f.pagada || f.cubierta))) return false;
     for (const c of visibles) {
@@ -323,7 +330,8 @@ export function ListaComprobantes({ filas, tipo, acciones, vistaInicial = "todas
             <button key={v} type="button" onClick={() => setVista(v)} aria-pressed={vista === v} className={`h-8 px-3 ${vista === v ? "bg-stone-800 font-semibold text-white" : "text-stone-600 hover:bg-crema-100"}`}>{t}</button>
           ))}
         </div>
-        {hayFiltro && <button type="button" onClick={() => { setVista("todas"); setFiltros({}); }} className="h-8 rounded-md border border-stone-300 px-3 text-[13px] text-stone-600 hover:border-stone-500">Quitar filtros</button>}
+        {hayFiltro && <button type="button" onClick={() => { setVista("todas"); setFiltros({}); setSinChicas(false); }} className="h-8 rounded-md border border-stone-300 px-3 text-[13px] text-stone-600 hover:border-stone-500">Quitar filtros</button>}
+        {tipo !== "CUENTA" && <button type="button" onClick={() => setSinChicas(!sinChicas)} aria-pressed={sinChicas} title="Saca las razones sociales con pocas facturas: Gastronomía Emprendimientos, Delivery Hero, INC S.A., Supermercados El Abastecedor, Josimar, La Yungere, Hipódromo de Palermo y Genovesa" className={`h-8 rounded-md border px-3 text-[13px] ${sinChicas ? "border-stone-800 bg-stone-800 font-semibold text-white" : "border-stone-300 bg-white text-stone-700 hover:border-stone-500"}`}>{sinChicas ? "✓ Sin las chicas" : "Sacar las chicas"}</button>}
         <span className="text-[13px] text-stone-500">{filtradas.filter((f) => !f.hueco).length} filas{sumaFiltrada > 0 ? <> · sin pagar <b className="tabular-nums text-stone-800">{formatoPesos(sumaFiltrada)}</b></> : null}</span>
         <div className="relative ml-auto flex items-center gap-2">
           {clienteUnico.length === 1 && <Link href={`/cuentas/${clienteUnico[0]}/estado${razonUnica.length === 1 ? `?razon=${encodeURIComponent(razonUnica[0])}` : ""}`} target="_blank" className="flex h-8 items-center rounded-md border border-verde-700 bg-white px-3 text-[13px] font-semibold text-verde-800 hover:bg-verde-50">Descargar PDF para el cliente</Link>}
