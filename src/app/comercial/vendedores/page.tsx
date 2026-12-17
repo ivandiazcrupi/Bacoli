@@ -48,7 +48,10 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
     const alta = fechaAR(c.creadoEn);
     // cuenta lo ENTREGADO y también lo que ya pasó su día de entrega aunque nadie lo haya marcado todavía
     const mias = filasMes.filter((x) => x.clienteId === c.id && (x.estado === "ENTREGADO" || (x.estado === "PENDIENTE" && x.entrega !== null && x.entrega < hoy())));
+    // cómo compra: según su última venta (la última que cuenta; si no hay, el último pedido del mes)
+    const ultima = (mias.length > 0 ? mias : filasMes.filter((x) => x.clienteId === c.id)).sort((x, y) => y.f.localeCompare(x.f) || y.cargado.localeCompare(x.cargado))[0];
     return {
+      comprobante: ultima ? (ultima.conFactura ? "Factura" as const : "Remito" as const) : null,
       clienteId: c.id, nombre: c.nombre, vendedor: c.vendedor?.nombre ?? "Fábrica", alta, nuevo: alta.slice(0, 7) === mes,
       pedidos: mias.length, neto: mias.reduce((t, x) => t + x.neto, 0), total: mias.reduce((t, x) => t + x.total, 0),
     };

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatoPesos } from "@/lib/numeros";
 
-export type FilaPauta = { clienteId: string; nombre: string; vendedor: string; alta: string; nuevo: boolean; pedidos: number; neto: number; total: number };
+export type FilaPauta = { clienteId: string; nombre: string; vendedor: string; alta: string; nuevo: boolean; comprobante: "Factura" | "Remito" | null; pedidos: number; neto: number; total: number };
 
 const n = "text-right tabular-nums";
 const dia = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(2, 4)}`;
@@ -13,7 +13,7 @@ const dia = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(2, 4)}`
 export function PautaClientes({ filas, totalPauta }: { filas: FilaPauta[]; totalPauta: number }) {
   const nuevos = filas.filter((f) => f.nuevo);
   const suma = (l: FilaPauta[], k: "neto" | "total") => l.reduce((t, f) => t + f[k], 0);
-  const cols = "grid grid-cols-[minmax(180px,1fr)_9rem_6rem_5rem_10rem_10rem] items-center gap-x-4 px-6";
+  const cols = "grid grid-cols-[minmax(180px,1fr)_9rem_6rem_6rem_5rem_10rem_10rem] items-center gap-x-4 px-6";
   const dato = (titulo: string, valor: string, detalle?: string) => (
     <div className="border-l border-stone-200 px-5 first:border-0">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">{titulo}</p>
@@ -25,7 +25,7 @@ export function PautaClientes({ filas, totalPauta }: { filas: FilaPauta[]; total
     <section className="space-y-3">
       <h2 className="!border-0 text-lg font-semibold text-verde-800">Clientes de pauta <span className="text-[12px] font-normal text-stone-500">· cuenta lo entregado y lo que ya pasó su día de entrega</span></h2>
       <div className="overflow-x-auto rounded-xl border border-stone-300 bg-white">
-        <div className="min-w-[760px] text-[14px]">
+        <div className="min-w-[840px] text-[14px]">
           <div className="grid grid-cols-4 gap-y-2 border-b border-stone-200 py-4">
             {dato("Nuevos del mes", String(nuevos.length), "clientes de pauta cargados este mes")}
             {dato("Facturaron los nuevos", formatoPesos(suma(nuevos, "total")), `${formatoPesos(suma(nuevos, "neto"))} sin IVA`)}
@@ -33,7 +33,7 @@ export function PautaClientes({ filas, totalPauta }: { filas: FilaPauta[]; total
             {dato("Clientes de pauta", String(totalPauta), "activos en total")}
           </div>
           <div className={`${cols} bg-verde-800 py-3 text-[11px] font-semibold uppercase tracking-wider text-white`}>
-            <span>Cliente</span><span>Vendedor</span><span className="text-center">Alta</span><span className="text-right">Pedidos</span>
+            <span>Cliente</span><span>Vendedor</span><span className="text-center">Alta</span><span className="text-center">Compra con</span><span className="text-right">Pedidos</span>
             <span className="text-right">Vendió · sin IVA</span><span className="text-right">Facturó · con IVA</span>
           </div>
           {filas.map((f) => (
@@ -44,6 +44,7 @@ export function PautaClientes({ filas, totalPauta }: { filas: FilaPauta[]; total
               </span>
               <span className="truncate text-stone-600">{f.vendedor}</span>
               <span className="text-center text-stone-600">{dia(f.alta)}</span>
+              <span className={`text-center font-semibold ${f.comprobante === "Factura" ? "text-verde-800" : "text-stone-700"}`}>{f.comprobante ?? "—"}</span>
               <span className={`${n} text-stone-600`}>{f.pedidos}</span>
               <span className={`${n} font-bold text-verde-800`}>{formatoPesos(f.neto)}</span>
               <span className={`${n} text-stone-700`}>{formatoPesos(f.total)}</span>
