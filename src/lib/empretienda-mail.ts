@@ -112,6 +112,27 @@ function normalizarMail(cuerpo: string): string {
   return salida.join("\n");
 }
 
+
+/** Busca un dato por su título, en la misma línea ("Nombre: Ana") o en la siguiente ("Nombre" / "Ana"); acepta varios nombres posibles del título. */
+function campoDe(cuerpo: string, titulos: string[]): string {
+  const lineas = cuerpo.split("\n").map((l) => l.trim()).filter(Boolean);
+  const esTitulo = (l: string) => /^[^:]{1,40}:\s*$/.test(l) || /^(calle|n.mero|piso|dpto|c.digo postal|ciudad|provincia|tel.fono|e-?mail|nombre|apellido)$/i.test(l);
+  for (const titulo of titulos) { // en orden de prioridad
+    const re = new RegExp(`^(?:${titulo})\\s*(:)?\\s*(.*)$`, "i");
+    for (let i = 0; i < lineas.length; i++) {
+      const m = lineas[i].match(re);
+      if (!m) continue;
+      const resto = m[2].trim();
+      if (resto && m[1]) return resto;
+      if (!resto) {
+        const sig = lineas[i + 1];
+        if (sig && !esTitulo(sig) && !/^[A-Za-zÁÉÍÓÚáéíóúñÑ .]{1,30}:\s*\S/.test(sig)) return sig;
+      }
+    }
+  }
+  return "";
+}
+
 export function leerMailOrden(cuerpoOriginal: string): OrdenDeMail | null {
   const cuerpo = normalizarMail(cuerpoOriginal);
   const extraer = (patron: RegExp) => { const m = cuerpo.match(patron); return m ? m[1].trim() : ""; };
@@ -120,18 +141,19 @@ export function leerMailOrden(cuerpoOriginal: string): OrdenDeMail | null {
   const metodoPago = extraer(/M.todo de pago:\s*([^\n]+)/i);
   const estadoPago = extraer(/Estado del pago:\s*([^\n]+)/i);
   const metodoEnvio = extraer(/M.todo de env.o:\s*([^\n]+)/i);
-  const nombre = extraer(/Nombre:\s*([^\n]+)/i);
-  const apellido = extraer(/Apellido:\s*([^\n]+)/i);
-  const email = extraer(/E-?mail:\s*([^\s<>]+@[^\s<>]+)/i);
-  const telefono = extraer(/Tel.fono:\s*([^\n]+)/i);
+  let nombre = campoDe(cuerpo, ["Nombre y apellido", "Nombre completo", "Nombre"]) || extraer(/Nombre:\s*([^\n]+)/i);
+  let apellido = campoDe(cuerpo, ["Apellido"]) || extraer(/Apellido:\s*([^\n]+)/i);
+  const email = extraer(/E-?mail:?\s*([^\s<>]+@[^\s<>]+)/i) || extraer(/([^\s<>:]+@[^\s<>]+\.[^\s<>]+)/);
+  const telefono = campoDe(cuerpo, ["Tel.fono de contacto", "Tel.fono", "Celular", "Tel\\.?"]) || extraer(/Tel.fono:\s*([^\n]+)/i);
   const valor = (v: string) => (v === "-" ? "" : v);
-  const calle = valor(extraer(/Calle:\s*([^\n]+)/i));
-  const numero = valor(extraer(/N.mero:\s*([^\n]+)/i));
-  const piso = valor(extraer(/Piso:\s*([^\n]+)/i));
-  const dpto = valor(extraer(/Dpto:\s*([^\n]+)/i));
-  const ciudad = extraer(/Ciudad:\s*([^\n]+)/i);
-  const provincia = extraer(/Provincia:\s*([^\n]+)/i);
-  const cp = extraer(/C.digo postal:\s*([^\n]+)/i);
+  const calle = valor(campoDe(cuerpo, ["Calle", "Direcci.n de env.o", "Direcci.n", "Domicilio"]) || extraer(/Calle:\s*([^\n]+)/i));
+  const numero = valor(campoDe(cuerpo, ["N.mero", "Altura"]) || extraer(/N.mero:\s*([^\n]+)/i));
+  const piso = valor(campoDe(cuerpo, ["Piso"]) || extraer(/Piso:\s*([^\n]+)/i));
+  const dpto = valor(campoDe(cuerpo, ["Dpto\\.?", "Departamento"]) || extraer(/Dpto:\s*([^\n]+)/i));
+  const ciudad = campoDe(cuerpo, ["Ciudad", "Localidad"]) || extraer(/Ciudad:\s*([^\n]+)/i);
+  const provincia = campoDe(cuerpo, ["Provincia"]) || extraer(/Provincia:\s*([^\n]+)/i);
+  const cp = campoDe(cuerpo, ["C.digo postal", "CP"]) || extraer(/C.digo postal:\s*([^\n]+)/i);
+  if (nombre && !apellido && /\s/.test(nombre)) { const partes = nombre.split(/\s+/); nombre = partes[0]; apellido = partes.slice(1).join(" "); }
   const total = (cuerpo.match(/(?:^|\n)Total:\s*\$?\s*([\d.,]+)/i) ?? cuerpo.match(/([\d.,]+)\s*\nTotal/i) ?? [])[1] ?? "";
   const direccion = [calle, numero, piso ? `Piso: ${piso}` : "", dpto ? `Dpto: ${dpto}` : ""].filter(Boolean).join(" - ");
 
