@@ -773,3 +773,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Tienda: el lector de mails entiende más formas de los datos del comprador (pedido del dueño)
 - Empretienda volvió a mandar nombre, dirección, teléfono, etc. pero con otro diseño. `leerMailOrden` (`src/lib/empretienda-mail.ts`) ahora busca cada dato (`campoDe`) con el título en la misma línea ("Nombre: Ana") **o con el dato en la línea de abajo**, y con varios nombres posibles (Nombre y apellido, Dirección de envío/Domicilio, Altura, Celular, Localidad, CP…); si hay un solo "nombre y apellido", lo parte. Sigue leyendo el formato anterior. Sin ver un mail real no se puede asegurar: si algún dato sigue sin leerse, hace falta el texto de un mail.
+- **Vuelve "Completar desde los mails (una vez)"** (pedido del dueño) junto a "Traer pedidos ahora", para completar los pedidos viejos "SIN NOMBRE" ahora que el lector entiende el formato nuevo. Se puede sacar de nuevo después de usarlo.
