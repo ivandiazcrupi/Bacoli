@@ -63,7 +63,7 @@ export function obtenerLocalidad(ciudad: string, provincia: string, cp: string, 
   else if (envio.includes("ZONA ESTE")) zona = "ZONA ESTE";
   if (zona) return ciudadStr ? `${ciudadStr} / ${zona}` : zona;
   const esCaba = prov.includes("CAPITAL") || prov.includes("CABA") || envio.includes("CABA") || (cpNum >= 1000 && cpNum <= 1499);
-  if (esCaba) return TABLA_CP.get(cpNum) ?? (ciudadStr || "CABA");
+  if (esCaba) return TABLA_CP.get(cpNum) ?? (ciudadStr && ciudadStr !== "BUENOS AIRES" ? ciudadStr : "CABA");
   return ciudadStr;
 }
 
@@ -141,18 +141,28 @@ export function leerMailOrden(cuerpoOriginal: string): OrdenDeMail | null {
   const metodoPago = extraer(/M.todo de pago:\s*([^\n]+)/i);
   const estadoPago = extraer(/Estado del pago:\s*([^\n]+)/i);
   const metodoEnvio = extraer(/M.todo de env.o:\s*([^\n]+)/i);
-  let nombre = campoDe(cuerpo, ["Nombre y apellido", "Nombre completo", "Nombre"]) || extraer(/Nombre:\s*([^\n]+)/i);
+  let nombre = campoDe(cuerpo, ["Destinatario", "Nombre y apellido", "Nombre completo", "Nombre"]) || extraer(/Nombre:\s*([^\n]+)/i);
   let apellido = campoDe(cuerpo, ["Apellido"]) || extraer(/Apellido:\s*([^\n]+)/i);
   const email = extraer(/E-?mail:?\s*([^\s<>]+@[^\s<>]+)/i) || extraer(/([^\s<>:]+@[^\s<>]+\.[^\s<>]+)/);
   const telefono = campoDe(cuerpo, ["Tel.fono de contacto", "Tel.fono", "Celular", "Tel\\.?"]) || extraer(/Tel.fono:\s*([^\n]+)/i);
   const valor = (v: string) => (v === "-" ? "" : v);
-  const calle = valor(campoDe(cuerpo, ["Calle", "Direcci.n de env.o", "Direcci.n", "Domicilio"]) || extraer(/Calle:\s*([^\n]+)/i));
+  let calle = valor(campoDe(cuerpo, ["Calle", "Direcci.n de env.o", "Direcci.n", "Domicilio"]) || extraer(/Calle:\s*([^\n]+)/i));
   const numero = valor(campoDe(cuerpo, ["N.mero", "Altura"]) || extraer(/N.mero:\s*([^\n]+)/i));
   const piso = valor(campoDe(cuerpo, ["Piso"]) || extraer(/Piso:\s*([^\n]+)/i));
   const dpto = valor(campoDe(cuerpo, ["Dpto\\.?", "Departamento"]) || extraer(/Dpto:\s*([^\n]+)/i));
-  const ciudad = campoDe(cuerpo, ["Ciudad", "Localidad"]) || extraer(/Ciudad:\s*([^\n]+)/i);
-  const provincia = campoDe(cuerpo, ["Provincia"]) || extraer(/Provincia:\s*([^\n]+)/i);
-  const cp = campoDe(cuerpo, ["C.digo postal", "CP"]) || extraer(/C.digo postal:\s*([^\n]+)/i);
+  let ciudad = campoDe(cuerpo, ["Ciudad", "Localidad"]) || extraer(/Ciudad:\s*([^\n]+)/i);
+  let provincia = campoDe(cuerpo, ["Provincia"]) || extraer(/Provincia:\s*([^\n]+)/i);
+  let cp = campoDe(cuerpo, ["C.digo postal", "CP"]) || extraer(/C.digo postal:\s*([^\n]+)/i);
+  // Formato de dic. 2026: "Dirección: Adolfo Alsina 1266, Buenos Aires, CAPITAL FEDERAL, 1088" (calle y número, ciudad, provincia, código postal)
+  if (calle.includes(",")) {
+    const partes = calle.split(",").map((x) => x.trim()).filter(Boolean);
+    if (partes.length >= 4 && /^\d{4}$/.test(partes[partes.length - 1])) {
+      if (!cp) cp = partes[partes.length - 1];
+      if (!provincia) provincia = partes[partes.length - 2];
+      if (!ciudad) ciudad = partes[partes.length - 3];
+      calle = partes.slice(0, -3).join(" - ");
+    }
+  }
   if (nombre && !apellido && /\s/.test(nombre)) { const partes = nombre.split(/\s+/); nombre = partes[0]; apellido = partes.slice(1).join(" "); }
   const total = (cuerpo.match(/(?:^|\n)Total:\s*\$?\s*([\d.,]+)/i) ?? cuerpo.match(/([\d.,]+)\s*\nTotal/i) ?? [])[1] ?? "";
   const direccion = [calle, numero, piso ? `Piso: ${piso}` : "", dpto ? `Dpto: ${dpto}` : ""].filter(Boolean).join(" - ");
