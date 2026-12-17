@@ -23,7 +23,7 @@ export function PautaClientes({ filas, totalPauta }: { filas: FilaPauta[]; total
   );
   return (
     <section className="space-y-3">
-      <h2 className="!border-0 text-lg font-semibold text-verde-800">Clientes de pauta</h2>
+      <h2 className="!border-0 text-lg font-semibold text-verde-800">Clientes de pauta <span className="text-[12px] font-normal text-stone-500">· cuenta lo entregado y lo que ya pasó su día de entrega</span></h2>
       <div className="overflow-x-auto rounded-xl border border-stone-300 bg-white">
         <div className="min-w-[760px] text-[14px]">
           <div className="grid grid-cols-4 gap-y-2 border-b border-stone-200 py-4">

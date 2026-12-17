@@ -46,7 +46,8 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
   ]);
   const filasPauta: FilaPauta[] = pautaClientes.map((c) => {
     const alta = fechaAR(c.creadoEn);
-    const mias = filasMes.filter((x) => x.clienteId === c.id && x.estado === "ENTREGADO");
+    // cuenta lo ENTREGADO y también lo que ya pasó su día de entrega aunque nadie lo haya marcado todavía
+    const mias = filasMes.filter((x) => x.clienteId === c.id && (x.estado === "ENTREGADO" || (x.estado === "PENDIENTE" && x.entrega !== null && x.entrega < hoy())));
     return {
       clienteId: c.id, nombre: c.nombre, vendedor: c.vendedor?.nombre ?? "Fábrica", alta, nuevo: alta.slice(0, 7) === mes,
       pedidos: mias.length, neto: mias.reduce((t, x) => t + x.neto, 0), total: mias.reduce((t, x) => t + x.total, 0),
