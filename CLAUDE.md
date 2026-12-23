@@ -783,3 +783,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Estadísticas: la franja de arriba muestra el valor del MES ANTERIOR (pedido del dueño)
 - Bajo cada instrumento (Pedidos, Paquetes, Unidades, Logística, Facturación, Clientes que pidieron, Ticket promedio) dice **"Mes anterior: valor"** completo, en gris, sin colores ni flechas. **El color va en el número grande del mes actual**: verde si supera al mes anterior, rojo si está por debajo, blanco si es igual o no hay datos. En Logística va al revés (gastar más es rojo).
+- **Mes anterior, presentación (pedido del dueño: "que se vea un poco mejor")**: bajo el número grande hay una línea fina separadora y, debajo, la etiqueta chica **MES ANTERIOR** (mayúscula, gris oscuro) y el valor en 15 px semibold gris claro, sin color.

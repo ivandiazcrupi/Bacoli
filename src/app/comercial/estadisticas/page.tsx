@@ -193,8 +193,11 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
             <div key={x.t} className="bg-stone-900 px-4 py-4 text-center">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{x.t}</p>
               <p className={`mt-1 truncate text-[26px] font-extrabold leading-tight tabular-nums ${x.e.c || "text-white"}`}>{x.v}</p>
-              <p className="mt-0.5 text-[12px] text-stone-300">{x.d}</p>
-              {x.e.txt && <p className="text-[11px] text-stone-400">{x.e.txt}</p>}
+              <div className="mx-auto mt-3 w-full max-w-[150px] border-t border-stone-700 pt-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">Mes anterior</p>
+                <p className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-stone-300">{x.d.replace("Mes anterior: ", "")}</p>
+              </div>
+              {x.e.txt && <p className="mt-1 text-[11px] text-stone-400">{x.e.txt}</p>}
             </div>
           ))}
         </section>
