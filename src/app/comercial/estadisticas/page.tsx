@@ -53,6 +53,12 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
     costoPorDia.set(f, c);
   }
   const costoMes = [...costoPorDia.values()].reduce((t, c) => t + c.costo, 0);
+  // Costo de logística del mes anterior (para compararlo con el de este mes).
+  const salidasAnt = await db.salida.findMany({
+    where: { fecha: { gte: aFecha(`${mesAnterior(mes)}-01`), lt: aFecha(`${mes}-01`) }, pedidos: { some: { estado: { not: "CANCELADO" } } } },
+    select: { costoLogistica: true },
+  });
+  const costoAnt = salidasAnt.reduce((t, sa) => t + Number(sa.costoLogistica ?? 0), 0);
   const faltaCostoMes = [...costoPorDia.values()].some((c) => c.faltan);
 
   // Cada pedido entregado cuenta en el mes de su día de entrega.
@@ -78,6 +84,9 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
   const unidadesDe = (x: P) => totalUnidades(x.sabores) + x.foc;
   const unidades = delMes.reduce((t, p) => t + unidadesDe(p), 0), antUnidades = ant.reduce((t, p) => t + unidadesDe(p), 0);
   const clientesQuePidieron = new Set(mayoristas.map((p) => p.clienteId)).size;
+  const mayoristasAnt = ant.filter((p) => !p.web);
+  const clientesAnt = new Set(mayoristasAnt.map((p) => p.clienteId)).size;
+  const ticketDe = (l: P[]) => (l.length ? l.reduce((t, p) => t + p.neto, 0) / l.length : 0);
 
   // Resumen diario: todos los días del mes; los domingos no se vende (quedan anulados).
   const diasDelMes = Number(sumarDias(`${mesSiguiente(mes)}-01`, -1).slice(8));
@@ -149,6 +158,9 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
 
   const variacion = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
   const vUni = variacion(unidades, antUnidades), vPaq = variacion(total.paq, antPaq), vNeto = variacion(total.neto, antNeto);
+  // Flecha chica de variación contra el mes anterior (en logística, subir es malo).
+  const flecha = (v: number | null, alReves = false): { txt: string; c: string } =>
+    v === null ? { txt: "", c: "" } : { txt: `${v >= 0 ? "▲" : "▼"} ${Math.abs(v)}%`, c: (v >= 0) !== alReves ? "text-emerald-400" : "text-red-400" };
   const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold hover:border-stone-600";
 
   return (
@@ -170,18 +182,19 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
         {/* Instrumentos: lo principal del mes de un vistazo */}
         <section aria-label="Resumen del mes" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-stone-700 bg-stone-700 sm:grid-cols-3 lg:grid-cols-7">
           {[
-            { t: "Pedidos", v: String(total.pedidos), d: "entregados en el mes" },
-            { t: "Paquetes", v: paq(total.paq), d: vPaq === null ? "mes anterior sin datos" : `${vPaq >= 0 ? "▲" : "▼"} ${Math.abs(vPaq)}% vs mes anterior`, c: vPaq === null ? "" : vPaq >= 0 ? "text-emerald-400" : "text-red-400" },
-            { t: "Unidades vendidas", v: unidades.toLocaleString("es-AR"), d: vUni === null ? "pizzas + focaccias" : `${vUni >= 0 ? "▲" : "▼"} ${Math.abs(vUni)}% vs mes anterior`, c: vUni === null ? "" : vUni >= 0 ? "text-emerald-400" : "text-red-400" },
-            { t: "Logística", v: costoMes === 0 ? "—" : pesos(costoMes), d: faltaCostoMes ? "falta cargar algún costo" : "costo de las camionetas del mes" },
-            { t: "Facturación", v: pesos(total.neto), d: vNeto === null ? "mes anterior sin datos" : `${vNeto >= 0 ? "▲" : "▼"} ${Math.abs(vNeto)}% vs mes anterior`, c: vNeto === null ? "" : vNeto >= 0 ? "text-emerald-400" : "text-red-400" },
-            { t: "Clientes que pidieron", v: String(clientesQuePidieron), d: "mayoristas, sumando sucursales" },
-            { t: "Ticket promedio", v: mayoristas.length ? pesos(mayoristas.reduce((t, p) => t + p.neto, 0) / mayoristas.length) : "—", d: "por pedido mayorista" },
+            { t: "Pedidos", v: String(total.pedidos), d: `Mes anterior: ${ant.length}`, e: flecha(variacion(total.pedidos, ant.length)) },
+            { t: "Paquetes", v: paq(total.paq), d: `Mes anterior: ${paq(antPaq)}`, e: flecha(vPaq) },
+            { t: "Unidades vendidas", v: unidades.toLocaleString("es-AR"), d: `Mes anterior: ${antUnidades.toLocaleString("es-AR")}`, e: flecha(vUni) },
+            { t: "Logística", v: costoMes === 0 ? "—" : pesos(costoMes), d: `Mes anterior: ${costoAnt === 0 ? "—" : pesos(costoAnt)}`, e: faltaCostoMes ? { txt: "falta cargar algún costo", c: "text-stone-400" } : flecha(variacion(costoMes, costoAnt), true) },
+            { t: "Facturación", v: pesos(total.neto), d: `Mes anterior: ${pesos(antNeto)}`, e: flecha(vNeto) },
+            { t: "Clientes que pidieron", v: String(clientesQuePidieron), d: `Mes anterior: ${clientesAnt}`, e: flecha(variacion(clientesQuePidieron, clientesAnt)) },
+            { t: "Ticket promedio", v: mayoristas.length ? pesos(ticketDe(mayoristas)) : "—", d: `Mes anterior: ${mayoristasAnt.length ? pesos(ticketDe(mayoristasAnt)) : "—"}`, e: flecha(variacion(ticketDe(mayoristas), ticketDe(mayoristasAnt))) },
           ].map((x) => (
             <div key={x.t} className="bg-stone-900 px-4 py-4 text-center">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{x.t}</p>
               <p className="mt-1 truncate text-[26px] font-extrabold leading-tight tabular-nums text-white">{x.v}</p>
-              <p className={`mt-0.5 text-[12px] ${x.c || "text-stone-400"}`}>{x.d}</p>
+              <p className="mt-0.5 text-[12px] text-stone-300">{x.d}</p>
+              <p className={`text-[11px] ${x.e.c}`}>{x.e.txt || "\u00a0"}</p>
             </div>
           ))}
         </section>
