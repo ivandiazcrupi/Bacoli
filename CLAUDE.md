@@ -782,4 +782,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Pauta: columna "Compra con"** (pedido del dueño): **Factura** o **Remito** según su **última venta** del mes (la última que cuenta; si no tiene ninguna, su último pedido; "—" si no hay pedidos). `FilaVendedor.conFactura`.
 
 ## Estadísticas: la franja de arriba muestra el valor del MES ANTERIOR (pedido del dueño)
-- Bajo cada instrumento (Pedidos, Paquetes, Unidades, Logística, Facturación, Clientes que pidieron, Ticket promedio) dice **"Mes anterior: valor"** (completo, para comparar) y, en chico debajo, la flecha ▲▼ con el %. En Logística la flecha va al revés (subir el costo es rojo).
+- Bajo cada instrumento (Pedidos, Paquetes, Unidades, Logística, Facturación, Clientes que pidieron, Ticket promedio) dice **"Mes anterior: valor"** completo, en gris, sin colores ni flechas. **El color va en el número grande del mes actual**: verde si supera al mes anterior, rojo si está por debajo, blanco si es igual o no hay datos. En Logística va al revés (gastar más es rojo).

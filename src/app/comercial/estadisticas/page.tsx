@@ -160,7 +160,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
   const vUni = variacion(unidades, antUnidades), vPaq = variacion(total.paq, antPaq), vNeto = variacion(total.neto, antNeto);
   // Flecha chica de variación contra el mes anterior (en logística, subir es malo).
   const flecha = (v: number | null, alReves = false): { txt: string; c: string } =>
-    v === null ? { txt: "", c: "" } : { txt: `${v >= 0 ? "▲" : "▼"} ${Math.abs(v)}%`, c: (v >= 0) !== alReves ? "text-emerald-400" : "text-red-400" };
+    v === null || v === 0 ? { txt: "", c: "" } : { txt: "", c: (v >= 0) !== alReves ? "text-emerald-400" : "text-red-400" };
   const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold hover:border-stone-600";
 
   return (
@@ -185,16 +185,16 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
             { t: "Pedidos", v: String(total.pedidos), d: `Mes anterior: ${ant.length}`, e: flecha(variacion(total.pedidos, ant.length)) },
             { t: "Paquetes", v: paq(total.paq), d: `Mes anterior: ${paq(antPaq)}`, e: flecha(vPaq) },
             { t: "Unidades vendidas", v: unidades.toLocaleString("es-AR"), d: `Mes anterior: ${antUnidades.toLocaleString("es-AR")}`, e: flecha(vUni) },
-            { t: "Logística", v: costoMes === 0 ? "—" : pesos(costoMes), d: `Mes anterior: ${costoAnt === 0 ? "—" : pesos(costoAnt)}`, e: faltaCostoMes ? { txt: "falta cargar algún costo", c: "text-stone-400" } : flecha(variacion(costoMes, costoAnt), true) },
+            { t: "Logística", v: costoMes === 0 ? "—" : pesos(costoMes), d: `Mes anterior: ${costoAnt === 0 ? "—" : pesos(costoAnt)}`, e: faltaCostoMes ? { txt: "falta cargar algún costo", c: "" } : flecha(variacion(costoMes, costoAnt), true) },
             { t: "Facturación", v: pesos(total.neto), d: `Mes anterior: ${pesos(antNeto)}`, e: flecha(vNeto) },
             { t: "Clientes que pidieron", v: String(clientesQuePidieron), d: `Mes anterior: ${clientesAnt}`, e: flecha(variacion(clientesQuePidieron, clientesAnt)) },
             { t: "Ticket promedio", v: mayoristas.length ? pesos(ticketDe(mayoristas)) : "—", d: `Mes anterior: ${mayoristasAnt.length ? pesos(ticketDe(mayoristasAnt)) : "—"}`, e: flecha(variacion(ticketDe(mayoristas), ticketDe(mayoristasAnt))) },
           ].map((x) => (
             <div key={x.t} className="bg-stone-900 px-4 py-4 text-center">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{x.t}</p>
-              <p className="mt-1 truncate text-[26px] font-extrabold leading-tight tabular-nums text-white">{x.v}</p>
+              <p className={`mt-1 truncate text-[26px] font-extrabold leading-tight tabular-nums ${x.e.c || "text-white"}`}>{x.v}</p>
               <p className="mt-0.5 text-[12px] text-stone-300">{x.d}</p>
-              <p className={`text-[11px] ${x.e.c}`}>{x.e.txt || "\u00a0"}</p>
+              {x.e.txt && <p className="text-[11px] text-stone-400">{x.e.txt}</p>}
             </div>
           ))}
         </section>
