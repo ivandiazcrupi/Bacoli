@@ -1,3 +1,4 @@
+import { ComisionCliente } from "./ComisionCliente";
 import { SelectorVendedor } from "../SelectorVendedor";
 import { hoy } from "@/lib/fechas";
 import { FiltroSucursales } from "../FiltroSucursales";
@@ -38,7 +39,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
     db.zona.findMany({ orderBy: { orden: "asc" } }),
     db.puntoEntrega.findMany({ distinct: ["barrio"], select: { barrio: true }, orderBy: { barrio: "asc" } }),
     db.producto.findMany({ where: { activo: true }, orderBy: [{ orden: "asc" }, { nombre: "asc" }] }),
-    db.vendedor.findMany({ where: { OR: [{ activo: true }, { id: cliente.vendedorId ?? "-" }] }, select: { id: true, nombre: true }, orderBy: { creadoEn: "asc" } }),
+    db.vendedor.findMany({ where: { OR: [{ activo: true }, { id: cliente.vendedorId ?? "-" }] }, select: { id: true, nombre: true, comisionPct: true }, orderBy: { creadoEn: "asc" } }),
   ]);
   const filasPrecios: FilaPrecio[] = productos.map((p) => {
     const propio = cliente.preciosEspeciales.find((x) => x.productoId === p.id);
@@ -124,6 +125,7 @@ export default async function FichaCliente({ params, searchParams }: { params: P
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-stone-300 bg-white px-6 py-4">
           <span className="text-[15px] text-stone-500">Vendedor</span>
           <div className="w-60"><SelectorVendedor clienteId={cliente.id} actual={cliente.vendedorId ?? ""} opciones={vendedoresActivos} desde={`${hoy().slice(0, 7)}-01`} /></div>
+          {cliente.vendedorId && <ComisionCliente clienteId={cliente.id} inicial={cliente.comisionVendedorPct != null ? String(cliente.comisionVendedorPct).replace(".", ",") : ""} base={String(vendedoresActivos.find((x) => x.id === cliente.vendedorId)?.comisionPct ?? "").replace(".", ",")} />}
           <Link href="/comercial/vendedores" className="text-sm font-semibold text-stone-600 hover:underline">Ver Vendedores ›</Link>
         </section>
 

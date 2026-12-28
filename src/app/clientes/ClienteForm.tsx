@@ -33,10 +33,11 @@ type Props = {
   listas: { id: string; nombre: string }[];
   zonas?: { id: string; nombre: string }[]; // solo al crear: pide la primera sucursal
   barrios?: string[];
+  vendedores?: { id: string; nombre: string }[]; // solo al crear: permite elegir el vendedor y su comisión
   textoBoton: string;
 };
 
-export function ClienteForm({ accion, inicial, listas, zonas, barrios = [], textoBoton }: Props) {
+export function ClienteForm({ accion, inicial, listas, zonas, barrios = [], vendedores, textoBoton }: Props) {
   const [estado, enviar, cargando] = useActionState(accion, undefined);
   const v = (campo: keyof DatosCliente) => estado?.valores?.[campo] ?? (inicial[campo] as string);
   const [facturado, setFacturado] = useState(inicial.facturado);
@@ -78,6 +79,22 @@ export function ClienteForm({ accion, inicial, listas, zonas, barrios = [], text
           </Campo>
         </div>
       </Bloque>
+
+      {vendedores && (
+        <Bloque titulo="Vendedor y comisión" ayuda="Opcional. Quién atiende al cliente y qué % de comisión se le deja (de 0 a 8%). Vacío = el % del vendedor.">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Campo etiqueta="Vendedor">
+              <select name="vendedorId" defaultValue={estado?.valores?.vendedorId ?? ""} className={estiloCampo}>
+                <option value="">De la fábrica (sin vendedor)</option>
+                {vendedores.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Comisión de este cliente (%)">
+              <input name="comisionPct" defaultValue={estado?.valores?.comisionPct ?? ""} inputMode="decimal" maxLength={4} placeholder="0 a 8" className={estiloCampo} />
+            </Campo>
+          </div>
+        </Bloque>
+      )}
 
       <Bloque titulo="Observación" ayuda="Algo importante para saber: por qué está desactivado, cuidados, acuerdos. Se ve arriba, en la ficha y en su cuenta.">
         <Campo etiqueta="Observación importante">

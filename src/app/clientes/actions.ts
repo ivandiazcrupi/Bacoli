@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { mayus, oracion, titulo } from "@/lib/mayusculas";
 import { leerMonto } from "@/lib/numeros";
 import { exigirOficina } from "@/lib/session";
+import { MAX_COMISION_CLIENTE } from "@/lib/vendedores";
 import { esquemaCliente, esquemaSucursal, valoresDe, type EstadoForm } from "./validacion";
 
 type DatosSucursal = ReturnType<typeof esquemaSucursal.parse>;
@@ -31,8 +32,16 @@ export async function crearCliente(_: EstadoForm, formData: FormData): Promise<E
   const sucursal = esquemaSucursal.safeParse(Object.fromEntries(formData));
   if (!sucursal.success) return { error: sucursal.error.issues[0].message, valores };
 
+  // Vendedor y comisión propia (opcionales, solo al crear): el % va de 0 a 8 y necesita un vendedor.
+  const vendedorId = String(formData.get("vendedorId") ?? "").trim() || null;
+  const pctTxt = String(formData.get("comisionPct") ?? "").trim();
+  const pct = pctTxt ? leerMonto(pctTxt) : null;
+  if (pctTxt && (pct === null || pct < 0 || pct > MAX_COMISION_CLIENTE)) return { error: `La comisión va de 0 a ${MAX_COMISION_CLIENTE}%.`, valores };
+  if (pct !== null && !vendedorId) return { error: "Para cargar una comisión hay que elegir el vendedor.", valores };
+  if (vendedorId && !(await db.vendedor.findFirst({ where: { id: vendedorId, activo: true }, select: { id: true } }))) return { error: "Ese vendedor no existe o está dado de baja.", valores };
+
   const creado = await db.cliente.create({
-    data: { ...datosCliente(cliente.data), puntos: { create: { ...sucursalEnMayuscula(sucursal.data), cuit: null, razonSocial: null } } }, // el CUIT y la razón social del formulario son los del cliente, no los de la sucursal
+    data: { ...datosCliente(cliente.data), vendedorId, comisionVendedorPct: vendedorId ? pct : null, puntos: { create: { ...sucursalEnMayuscula(sucursal.data), cuit: null, razonSocial: null } } }, // el CUIT y la razón social del formulario son los del cliente, no los de la sucursal
   });
   revalidatePath("/clientes");
   redirect(`/clientes/${creado.id}`);

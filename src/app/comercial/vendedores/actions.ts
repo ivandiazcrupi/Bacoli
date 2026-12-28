@@ -8,7 +8,7 @@ import { esFechaValida, hoy } from "@/lib/fechas";
 import { titulo } from "@/lib/mayusculas";
 import { leerMonto } from "@/lib/numeros";
 import { exigirOficina } from "@/lib/session";
-import { vendedorEn } from "@/lib/vendedores";
+import { MAX_COMISION_CLIENTE, vendedorEn } from "@/lib/vendedores";
 
 export type EstadoVend = { ok?: string; error?: string } | undefined;
 
@@ -276,6 +276,7 @@ export async function guardarComisionCliente(clienteId: string, texto: string): 
   await exigirAcceso();
   const r = leerPct(texto);
   if ("error" in r) return { error: r.error };
+  if (r.pct != null && r.pct > MAX_COMISION_CLIENTE) return { error: `La comisión de un cliente va de 0 a ${MAX_COMISION_CLIENTE}%.` };
   await db.cliente.update({ where: { id: clienteId }, data: { comisionVendedorPct: r.pct } });
   refrescar("/comercial/estadisticas");
   return { ok: r.pct == null ? "Vuelve a usar el % de su vendedor." : `Comisión de este cliente: ${String(r.pct).replace(".", ",")}%.` };

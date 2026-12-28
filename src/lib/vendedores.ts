@@ -7,6 +7,9 @@ import { importeVigente } from "@/lib/cuenta";
 
 const fechaAR = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
 
+/** Tope del % de comisión que se le puede dejar a un cliente (decisión del dueño: de 0 a 8%). */
+export const MAX_COMISION_CLIENTE = 8;
+
 export type Venta = { pedidoId: string; f: string; clienteId: string; cliente: string; vendedorId: string | null; paq: number; neto: number; pctCliente: number | null };
 
 /**
