@@ -9,6 +9,7 @@ import { filasDelPeriodo, mesAnterior, mesSiguiente, nombreMes, resumenDe } from
 import { CONTENEDOR_PEDIDOS } from "../../../pedidos/Encabezado";
 import { ComisionesIva } from "../ComisionesIva";
 import { TopClientes, type TopCliente } from "../TopClientes";
+import { ClientesPorPct } from "../ClientesPorPct";
 import { ClientesDelVendedor } from "../ClientesDelVendedor";
 import { EncabezadoFicha } from "../EncabezadoFicha";
 import { TablaPedidosVendedor } from "../TablaPedidosVendedor";
@@ -104,26 +105,8 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
 
         {porPct.length > 0 && (
           <section className="space-y-3">
-            <h2 className="!border-0 text-lg font-semibold text-verde-800">Clientes por % de comisión <span className="text-[13px] font-normal text-stone-500">(el % de cada cliente se cambia en “Administrar sus clientes”)</span></h2>
-            <div className="grid gap-3 md:grid-cols-2">
-              {porPct.map((g) => {
-                const fact = g.clientes.reduce((t, c) => t + c.neto, 0), com = g.clientes.reduce((t, c) => t + c.comision, 0);
-                return (
-                  <details key={g.pct} className="rounded-xl border border-stone-300 border-t-4 !border-t-verde-700 bg-white">
-                    <summary className="cursor-pointer select-none px-5 py-3">
-                      <span className="text-2xl font-semibold tabular-nums text-verde-800">{String(g.pct).replace(".", ",")}%</span>
-                      <span className="ml-3 text-[14px] font-semibold text-stone-800">{g.clientes.length} {g.clientes.length === 1 ? "cliente" : "clientes"}</span>
-                      <span className="ml-3 text-[13px] text-stone-500">Facturó {formatoPesos(fact)} · Comisión {formatoPesos(com)}</span>
-                    </summary>
-                    <ul className="max-h-64 divide-y divide-stone-100 overflow-y-auto border-t border-stone-200 px-5 text-[13px]">
-                      {g.clientes.map((c) => (
-                        <li key={c.id} className="flex items-center gap-3 py-1.5"><Link href={`/clientes/${c.id}`} className="min-w-0 flex-1 truncate hover:underline">{c.nombre}</Link><span className="tabular-nums text-stone-500">{c.neto > 0 ? formatoPesos(c.neto) : "—"}</span></li>
-                      ))}
-                    </ul>
-                  </details>
-                );
-              })}
-            </div>
+            <h2 className="!border-0 text-lg font-semibold text-verde-800">Clientes por % de comisión <span className="text-[13px] font-normal text-stone-500">(el % de cada cliente se cambia más abajo, en “Administrar sus clientes”)</span></h2>
+            <ClientesPorPct grupos={porPct} />
           </section>
         )}
 
