@@ -208,7 +208,7 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
           {lista.map((f) => (
             <div key={f.id} className={`grid h-11 items-center gap-x-3 border-b border-stone-200 px-4 text-center text-[13px] hover:bg-crema-50 ${GRILLA}`}>
               <span className="min-w-0 text-left">
-                <Link href={`/clientes/${f.clienteId}/pedidos`} className="block truncate font-semibold hover:underline" title="Ver el historial de pedidos">{f.nombre}</Link>
+                <Link href={`/clientes/${f.clienteId}/pedidos${vista === "sucursales" ? `?punto=${f.id}` : ""}`} className="block truncate font-semibold hover:underline" title="Ver el historial de pedidos">{f.nombre}</Link>
                 {f.barrios && <span className="block truncate text-[11.5px] leading-tight text-stone-500">{f.barrios}</span>}
               </span>
               <span className="tabular-nums text-stone-600">{fechaCorta(f.ultimo)}</span>
