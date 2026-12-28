@@ -7,7 +7,7 @@ import { importeVigente } from "@/lib/cuenta";
 
 const fechaAR = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
 
-export type Venta = { pedidoId: string; f: string; clienteId: string; cliente: string; vendedorId: string | null; paq: number; neto: number };
+export type Venta = { pedidoId: string; f: string; clienteId: string; cliente: string; vendedorId: string | null; paq: number; neto: number; pctCliente: number | null };
 
 /**
  * Ventas de pedidos ENTREGADOS de clientes mayoristas entre dos fechas (desde incluida, hasta excluida), sin IVA, cada una con el
@@ -22,7 +22,7 @@ export async function ventasEntregadas(desde: string, hasta: string): Promise<Ve
       estado: "ENTREGADO", origen: "MAYORISTA", clienteId: { not: null },
       OR: [{ fechaEntrega: { gte: d0, lt: d1 } }, { fechaEntrega: null, creadoEn: { gte: c0, lt: c1 } }],
     },
-    include: { items: true, cliente: { select: { id: true, nombre: true, vendedorId: true } } },
+    include: { items: true, cliente: { select: { id: true, nombre: true, vendedorId: true, comisionVendedorPct: true } } },
   });
   const ids = [...new Set(pedidos.map((p) => p.clienteId!))];
   const cambios = await db.asignacionVendedor.findMany({ where: { clienteId: { in: ids }, estado: "APROBADA" }, orderBy: { resueltoEn: "asc" } });
@@ -34,7 +34,7 @@ export async function ventasEntregadas(desde: string, hasta: string): Promise<Ve
     const base = desgloseIva(p.items, Number(p.ivaPct), p.estado).base;
     const fijo = p.webTotal != null ? Number(p.webTotal) : null; // comprobantes cargados directo valen su total
     const neto = fijo != null ? (Number(p.ivaPct) > 0 ? fijo / (1 + Number(p.ivaPct) / 100) : fijo) : base;
-    return { pedidoId: p.id, f, clienteId: p.clienteId!, cliente: p.cliente!.nombre, vendedorId: vendedorEn(porCliente.get(p.clienteId!) ?? [], f, p.cliente!.vendedorId), paq: bultosDe(p.items), neto };
+    return { pedidoId: p.id, f, clienteId: p.clienteId!, cliente: p.cliente!.nombre, vendedorId: vendedorEn(porCliente.get(p.clienteId!) ?? [], f, p.cliente!.vendedorId), paq: bultosDe(p.items), neto, pctCliente: p.cliente!.comisionVendedorPct != null ? Number(p.cliente!.comisionVendedorPct) : null };
   });
 }
 
@@ -59,6 +59,7 @@ export type FilaVendedor = {
   id: string; f: string; cargado: string; entrega: string | null; clienteId: string; cliente: string; barrio: string;
   items: { cantidad: number; nombre: string }[]; neto: number; total: number; unidades: number;
   estado: "PENDIENTE" | "ENTREGADO" | "NO_ENTREGADO"; pagado: boolean; medio: string | null; aCuenta: boolean; comprobante: string | null; conFactura: boolean; vendedorId: string | null; avisadoPor: string | null;
+  pctCliente: number | null; // % de comisión propio del cliente (null = el del vendedor)
 };
 
 /**
@@ -73,7 +74,7 @@ export async function filasDelPeriodo(desde: string, hasta: string): Promise<Fil
       estado: { in: ["PENDIENTE", "ENTREGADO", "NO_ENTREGADO"] }, origen: "MAYORISTA", clienteId: { not: null },
       OR: [{ fechaEntrega: { gte: d0, lt: d1 } }, { fechaEntrega: null, creadoEn: { gte: c0, lt: c1 } }],
     },
-    include: { items: true, cliente: { select: { id: true, nombre: true, vendedorId: true } }, punto: { select: { barrio: true } } },
+    include: { items: true, cliente: { select: { id: true, nombre: true, vendedorId: true, comisionVendedorPct: true } }, punto: { select: { barrio: true } } },
   });
   const ids = [...new Set(pedidos.map((p) => p.clienteId!))];
   const cambios = await db.asignacionVendedor.findMany({ where: { clienteId: { in: ids }, estado: "APROBADA" }, orderBy: { resueltoEn: "asc" } });
@@ -95,6 +96,7 @@ export async function filasDelPeriodo(desde: string, hasta: string): Promise<Fil
       conFactura: p.conFactura,
       comprobante: p.conFactura ? p.numeroFactura : p.remitoNumero ? formatoRemito(p.remitoNumero) : null,
       vendedorId: vendedorEn(porCliente.get(p.clienteId!) ?? [], f, p.cliente!.vendedorId), avisadoPor: p.pagado ? null : p.pagoAvisadoPor,
+      pctCliente: p.cliente!.comisionVendedorPct != null ? Number(p.cliente!.comisionVendedorPct) : null,
     };
   });
 }
@@ -104,7 +106,7 @@ export function resumenDe(filas: FilaVendedor[], pct: number) {
   const ent = filas.filter((x) => x.estado === "ENTREGADO");
   const neto = ent.reduce((t, x) => t + x.neto, 0);
   return {
-    neto, comision: (neto * pct) / 100, pedidos: filas.length, entregados: ent.length,
+    neto, comision: ent.reduce((t, x) => t + (x.neto * (x.pctCliente ?? pct)) / 100, 0), pedidos: filas.length, entregados: ent.length,
     unidades: ent.reduce((t, x) => t + x.unidades, 0),
     porEntregar: filas.filter((x) => x.estado !== "ENTREGADO").length,
     porCobrar: ent.filter((x) => !x.pagado).reduce((t, x) => t + x.total, 0),
@@ -123,15 +125,15 @@ export function letrasDeVendedores(vs: { id: string; nombre: string }[]): Record
   return Object.fromEntries(vs.map((v) => [v.id, base(v.nombre, (cuenta.get(base(v.nombre, 1)) ?? 0) > 1 ? 2 : 1)]));
 }
 
-export type ComisionCliente = { clienteId: string; nombre: string; pedidos: number; unidades: number; neto: number; comision: number };
+export type ComisionCliente = { clienteId: string; nombre: string; pedidos: number; unidades: number; neto: number; comision: number; pct: number };
 
 /** Lo que cada cliente aportó a la comisión de un vendedor en el período (solo pedidos ENTREGADOS, sin IVA), de mayor a menor. */
 export function comisionPorCliente(filas: FilaVendedor[], pct: number): ComisionCliente[] {
   const m = new Map<string, ComisionCliente>();
   for (const x of filas) {
     if (x.estado !== "ENTREGADO") continue;
-    const c = m.get(x.clienteId) ?? { clienteId: x.clienteId, nombre: x.cliente, pedidos: 0, unidades: 0, neto: 0, comision: 0 };
-    c.pedidos += 1; c.unidades += x.unidades; c.neto += x.neto; c.comision = (c.neto * pct) / 100;
+    const c = m.get(x.clienteId) ?? { clienteId: x.clienteId, nombre: x.cliente, pedidos: 0, unidades: 0, neto: 0, comision: 0, pct: x.pctCliente ?? pct };
+    c.pedidos += 1; c.unidades += x.unidades; c.neto += x.neto; c.comision = (c.neto * c.pct) / 100;
     m.set(x.clienteId, c);
   }
   return [...m.values()].sort((a, b) => b.neto - a.neto || a.nombre.localeCompare(b.nombre, "es"));

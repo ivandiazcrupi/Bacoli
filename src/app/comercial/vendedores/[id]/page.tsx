@@ -28,7 +28,7 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
 
   const [filasMes, suyos, otrosClientes, usuarios, vendedores] = await Promise.all([
     filasDelPeriodo(`${mes}-01`, `${mesSiguiente(mes)}-01`),
-    db.cliente.findMany({ where: { vendedorId: id }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, activo: true } }),
+    db.cliente.findMany({ where: { vendedorId: id }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, activo: true, comisionVendedorPct: true } }),
     db.cliente.findMany({ where: { activo: true, OR: [{ vendedorId: null }, { vendedorId: { not: id } }] }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, vendedorId: true } }),
     db.usuario.findMany({ where: { rol: "VENDEDOR", activo: true, OR: [{ vendedor: null }, { vendedor: { id } }] }, select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
     db.vendedor.findMany({ select: { id: true, nombre: true }, orderBy: { nombre: "asc" } }),
@@ -51,14 +51,23 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
   }
   const totalConIva = propias.filter((x) => x.estado === "ENTREGADO").reduce((t, x) => t + x.total, 0);
   const clientes = suyos
-    .map((c) => { const d = porCliente.get(c.id); const neto = d?.neto ?? 0; return { ...c, pedidos: d?.pedidos ?? 0, neto, comision: (neto * pct) / 100 }; })
+    .map((c) => { const d = porCliente.get(c.id); const neto = d?.neto ?? 0; const propio = c.comisionVendedorPct != null ? Number(c.comisionVendedorPct) : null; return { id: c.id, nombre: c.nombre, activo: c.activo, pedidos: d?.pedidos ?? 0, neto, pct: propio, comision: (neto * (propio ?? pct)) / 100 }; })
     .sort((a, b) => b.neto - a.neto || a.nombre.localeCompare(b.nombre, "es"));
+  // Clientes agrupados por el % con el que comisionan (el propio del cliente o, si no tiene, el del vendedor).
+  const grupos = new Map<number, { pct: number; clientes: typeof clientes }>();
+  for (const c of clientes) {
+    if (!c.activo) continue;
+    const p = c.pct ?? pct;
+    const g = grupos.get(p) ?? { pct: p, clientes: [] };
+    g.clientes.push(c); grupos.set(p, g);
+  }
+  const porPct = [...grupos.values()].sort((a, b) => b.pct - a.pct);
   const candidatos = otrosClientes.map((c) => ({ id: c.id, nombre: c.nombre, de: c.vendedorId ? nombreDe.get(c.vendedorId) ?? null : null }));
   const desdeInicial = `${mes}-01` > hoy() ? hoy() : `${mes}-01`;
 
   const numeros: [string, string, string][] = [
     ["Facturó", formatoPesos(r.neto), "pedidos entregados, sin IVA"],
-    ["Comisión", formatoPesos(r.comision), pct ? `${String(pct).replace(".", ",")}% de lo que facturó` : "falta cargar el %"],
+    ["Comisión", formatoPesos(r.comision), porPct.length > 1 ? "según el % de cada cliente" : pct ? `${String(pct).replace(".", ",")}% de lo que facturó` : "falta cargar el %"],
     ["Pedidos", `${r.entregados}`, r.porEntregar ? `${r.porEntregar} por entregar` : "todos entregados"],
     ["Por cobrar", formatoPesos(r.porCobrar), `${r.sinPagar} ${r.sinPagar === 1 ? "pedido" : "pedidos"} sin pagar`],
   ];
@@ -93,12 +102,37 @@ export default async function FichaVendedor({ params, searchParams }: { params: 
 
         <TopClientes titulo={`Los 10 mejores clientes de ${vendedor.nombre}`} clientes={[...topClientes.values()]} base={r.neto} />
 
-        <ComisionesIva pct={pct} neto={r.neto} total={totalConIva} />
+        {porPct.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="!border-0 text-lg font-semibold text-verde-800">Clientes por % de comisión <span className="text-[13px] font-normal text-stone-500">(el % de cada cliente se cambia en “Administrar sus clientes”)</span></h2>
+            <div className="grid gap-3 md:grid-cols-2">
+              {porPct.map((g) => {
+                const fact = g.clientes.reduce((t, c) => t + c.neto, 0), com = g.clientes.reduce((t, c) => t + c.comision, 0);
+                return (
+                  <details key={g.pct} className="rounded-xl border border-stone-300 border-t-4 !border-t-verde-700 bg-white">
+                    <summary className="cursor-pointer select-none px-5 py-3">
+                      <span className="text-2xl font-semibold tabular-nums text-verde-800">{String(g.pct).replace(".", ",")}%</span>
+                      <span className="ml-3 text-[14px] font-semibold text-stone-800">{g.clientes.length} {g.clientes.length === 1 ? "cliente" : "clientes"}</span>
+                      <span className="ml-3 text-[13px] text-stone-500">Facturó {formatoPesos(fact)} · Comisión {formatoPesos(com)}</span>
+                    </summary>
+                    <ul className="max-h-64 divide-y divide-stone-100 overflow-y-auto border-t border-stone-200 px-5 text-[13px]">
+                      {g.clientes.map((c) => (
+                        <li key={c.id} className="flex items-center gap-3 py-1.5"><Link href={`/clientes/${c.id}`} className="min-w-0 flex-1 truncate hover:underline">{c.nombre}</Link><span className="tabular-nums text-stone-500">{c.neto > 0 ? formatoPesos(c.neto) : "—"}</span></li>
+                      ))}
+                    </ul>
+                  </details>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <ComisionesIva pct={pct} neto={r.neto} total={totalConIva} comisionSin={r.comision} comisionCon={propias.filter((x) => x.estado === "ENTREGADO").reduce((t, x) => t + (x.total * (x.pctCliente ?? pct)) / 100, 0)} />
 
         <details className="group rounded-xl border border-stone-300 bg-white">
           <summary className="cursor-pointer select-none px-6 py-4 text-[15px] font-semibold text-stone-700 hover:text-stone-900">Administrar sus clientes ({suyos.length}) · agregar y quitar</summary>
           <div className="border-t border-stone-200 p-5">
-            <ClientesDelVendedor vendedorId={id} nombre={vendedor.nombre} activo={vendedor.activo} desdeInicial={desdeInicial} clientes={clientes} candidatos={candidatos} />
+            <ClientesDelVendedor pctVendedor={pct} vendedorId={id} nombre={vendedor.nombre} activo={vendedor.activo} desdeInicial={desdeInicial} clientes={clientes} candidatos={candidatos} />
           </div>
         </details>
 

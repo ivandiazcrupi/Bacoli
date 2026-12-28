@@ -138,7 +138,7 @@ export default async function Graficos({ searchParams }: { searchParams: Promise
   const comisiones = listaVendedores.map((v) => {
     const mias = ventasMes.filter((x) => x.vendedorId === v.id);
     const pct = Number(v.comisionPct ?? 0), ventas = mias.reduce((t, x) => t + x.neto, 0);
-    return { nombre: v.nombre, pct, clientes: new Set(mias.map((x) => x.clienteId)), ventas, comision: (ventas * pct) / 100 };
+    return { nombre: v.nombre, pct, clientes: new Set(mias.map((x) => x.clienteId)), ventas, comision: mias.reduce((t, x) => t + (x.neto * (x.pctCliente ?? pct)) / 100, 0) };
   }).filter((c) => c.ventas > 0).sort((x, y) => y.comision - x.comision);
   const totalComision = comisiones.reduce((t, c) => t + c.comision, 0);
 

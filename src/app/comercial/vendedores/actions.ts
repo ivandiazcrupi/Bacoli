@@ -267,3 +267,16 @@ export async function contarDesde(vendedorId: string, desde: string, incluirOtro
   if (yaCuenta) partes.push(`${yaCuenta} ya contaban desde esa fecha`);
   return { ok: partes.join(" · ") + ".", registros };
 }
+
+/**
+ * % de comisión propio de un cliente (ej. Migue cierra un cliente y se le deja al 4%). Vacío = vuelve a usar el % de su vendedor.
+ * Vale para todas las ventas del cliente (también las ya hechas), como el % del vendedor.
+ */
+export async function guardarComisionCliente(clienteId: string, texto: string): Promise<{ ok?: string; error?: string }> {
+  await exigirAcceso();
+  const r = leerPct(texto);
+  if ("error" in r) return { error: r.error };
+  await db.cliente.update({ where: { id: clienteId }, data: { comisionVendedorPct: r.pct } });
+  refrescar("/comercial/estadisticas");
+  return { ok: r.pct == null ? "Vuelve a usar el % de su vendedor." : `Comisión de este cliente: ${String(r.pct).replace(".", ",")}%.` };
+}

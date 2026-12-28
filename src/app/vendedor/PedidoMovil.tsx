@@ -97,7 +97,8 @@ function ElegirCliente({ elegido }: { elegido: (d: DatosPedido) => void }) {
 }
 
 // ── Paso 2: productos ──
-function Formulario({ destino, cambiar, listo, edicion, comisionPct }: { destino: DatosPedido; cambiar: () => void; listo: (texto: string) => void; edicion?: EdicionPedido; comisionPct: number }) {
+function Formulario({ destino, cambiar, listo, edicion, comisionPct: comisionBase }: { destino: DatosPedido; cambiar: () => void; listo: (texto: string) => void; edicion?: EdicionPedido; comisionPct: number }) {
+  const comisionPct = destino.comisionPct ?? comisionBase; // el % propio del cliente, si tiene
   const [estado, enviar, cargando] = useActionState(edicion ? actualizarPedido.bind(null, edicion.pedidoId) : crearPedido, undefined);
   const [q, setQ] = useState<Record<string, number>>(edicion?.cantidades ?? {});
   const [precios, setPrecios] = useState<Record<string, string>>(edicion?.precios ?? {});

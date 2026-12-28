@@ -26,6 +26,7 @@ export type DatosPedido = {
   facturado: boolean;
   lista: string | null;
   inactivo: boolean;
+  comisionPct: number | null; // % de comisión propio del cliente (null = el de su vendedor)
   productos: ProductoPedido[];
 };
 
@@ -68,6 +69,7 @@ export async function datosNuevoPedido(puntoId: string): Promise<DatosPedido | n
     facturado: punto.cliente.facturado,
     lista: punto.cliente.listaPrecios?.nombre ?? null,
     inactivo: !punto.activo || !punto.cliente.activo,
+    comisionPct: punto.cliente.comisionVendedorPct != null ? Number(punto.cliente.comisionVendedorPct) : null,
     productos: await productosParaCliente(punto.clienteId),
   };
 }

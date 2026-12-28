@@ -32,7 +32,7 @@ export function TablaPedidosVendedor({ filas, pct, comision = true, modo, editab
   const [error, setError] = useState("");
   const [buscar, setBuscar] = usarEstadoPersistente("buscar", ""); // buscador del celular (cliente, barrio o producto)
 
-  const com = (x: FilaVendedor) => (x.estado === "ENTREGADO" ? (x.neto * pct) / 100 : null);
+  const com = (x: FilaVendedor) => (x.estado === "ENTREGADO" ? (x.neto * (x.pctCliente ?? pct)) / 100 : null);
   const valor = (x: FilaVendedor, c: Col): string | number => {
     switch (c) {
       case "cargado": return x.cargado;
@@ -73,7 +73,7 @@ export function TablaPedidosVendedor({ filas, pct, comision = true, modo, editab
 
   const entregadas = visibles.filter((x) => x.estado === "ENTREGADO");
   const totalMonto = entregadas.reduce((t, x) => t + x.total, 0);
-  const totalCom = entregadas.reduce((t, x) => t + (x.neto * pct) / 100, 0);
+  const totalCom = entregadas.reduce((t, x) => t + (x.neto * (x.pctCliente ?? pct)) / 100, 0);
   const hayFiltros = Object.values(filtros).some((v) => v?.trim());
 
   const ejecutar = (f: () => Promise<{ ok: boolean; error?: string }>) => empezar(async () => { const r = await f(); setError(r.ok ? "" : r.error ?? "No se pudo."); router.refresh(); });

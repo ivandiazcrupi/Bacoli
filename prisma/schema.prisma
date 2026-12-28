@@ -116,6 +116,7 @@ model Cliente {
   vendedor          Vendedor? @relation(fields: [vendedorId], references: [id], onDelete: SetNull)
   comisionista      String?
   comisionPct       Decimal?       @db.Decimal(5, 2)
+  comisionVendedorPct Decimal?     @db.Decimal(5, 2) // % de comisión propio de este cliente (vacío = usa el % de su vendedor)
   activo            Boolean        @default(true)
   creadoEn          DateTime       @default(now())
   actualizadoEn     DateTime       @updatedAt
