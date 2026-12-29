@@ -26,7 +26,7 @@ export function ProduccionCelda({ fecha, valor }: { fecha: string; valor: number
         onBlur={guardar}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
         className={`w-24 rounded border px-2 py-1 text-center text-[15px] tabular-nums ${estado === "ok" ? "border-verde-700 bg-verde-50" : estado === "error" ? "border-rojo-700 bg-rojo-50" : "border-stone-300 bg-white"}`}
-        aria-label={`Producción estimada del ${fecha}`}
+        aria-label={`Producción para entregar el ${fecha} (se hace el día anterior)`}
       />
     </span>
   );
