@@ -1,6 +1,6 @@
 "use server";
 
-import { conIvaLogistica, costoVehiculoEnFecha, DIAS_COSTO } from "@/lib/ruta";
+import { conIvaLogistica, costoSalidaSinIva, costoVehiculoEnFecha, DIAS_COSTO, HORAS_MINIMAS } from "@/lib/ruta";
 import { revalidatePath } from "next/cache";
 import { sincronizarCuentaPedido } from "@/lib/cuenta";
 import { Prisma } from "@prisma/client";
@@ -40,7 +40,9 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
       costosPorDia[String(d.n)] = m;
     }
   }
+  const tipoCobro = formData.has("tipoCobro") ? (String(formData.get("tipoCobro")) === "HORA" ? "HORA" : "DIA") : undefined;
   const datosCosto = {
+    ...(tipoCobro === undefined ? {} : { tipoCobro }),
     ...(costo === undefined ? {} : { costoLogistico: costo }),
     ...(costosPorDia === undefined ? {} : { costosPorDia: Object.keys(costosPorDia).length ? costosPorDia : Prisma.DbNull }),
   };
@@ -49,11 +51,15 @@ export async function guardarVehiculo(vehiculoId: string | null, _: EstadoForm, 
     await db.vehiculo.update({ where: { id: vehiculoId }, data: { nombre, capacidad, ...datosCosto } });
     // Al cambiar el costo del vehículo se aplica directo a TODAS sus hojas de ruta (también las anteriores): la hoja recalcula el costo por unidad.
     if (formData.has("porDia")) {
-      const v = (await db.vehiculo.findUnique({ where: { id: vehiculoId }, select: { costoLogistico: true, costosPorDia: true } }))!;
-      const salidas = await db.salida.findMany({ where: { vehiculoId }, select: { id: true, fecha: true } });
+      const v = (await db.vehiculo.findUnique({ where: { id: vehiculoId }, select: { costoLogistico: true, costosPorDia: true, tipoCobro: true } }))!;
+      const salidas = await db.salida.findMany({ where: { vehiculoId }, select: { id: true, fecha: true, horas: true } });
       for (const sa of salidas) {
-        const c = costoVehiculoEnFecha(v, sa.fecha.toISOString().slice(0, 10));
-        if (c !== null) await db.salida.update({ where: { id: sa.id }, data: { costoLogistica: conIvaLogistica(c) } });
+        const c = costoSalidaSinIva(v, sa.fecha.toISOString().slice(0, 10), sa.horas);
+        const datos: Prisma.SalidaUpdateInput = {};
+        if (c !== null) datos.costoLogistica = conIvaLogistica(c);
+        if (v.tipoCobro !== "HORA") datos.horas = null; // si ya no cobra por hora, las horas no se usan
+        else if (sa.horas === null) datos.horas = HORAS_MINIMAS;
+        if (Object.keys(datos).length) await db.salida.update({ where: { id: sa.id }, data: datos });
       }
     }
   } else {
@@ -108,7 +114,7 @@ export async function agregarSalida(fecha: string, vehiculoId: string, repartido
   if (!vehiculo || !vehiculo.activo) return { ok: false, error: "Ese vehículo no está disponible." };
   if (await db.salida.findUnique({ where: { fecha_vehiculoId: { fecha: aFecha(fecha), vehiculoId } } })) return { ok: false, error: "Ese vehículo ya sale ese día." };
   const ultimo = await db.salida.aggregate({ where: { fecha: aFecha(fecha) }, _max: { orden: true } });
-  await db.salida.create({ data: { fecha: aFecha(fecha), vehiculoId, repartidorId: repartidorId || null, costoLogistica: (() => { const c = costoVehiculoEnFecha(vehiculo, fecha); return c === null ? null : conIvaLogistica(c); })(), orden: (ultimo._max.orden ?? -1) + 1 } });
+  await db.salida.create({ data: { fecha: aFecha(fecha), vehiculoId, repartidorId: repartidorId || null, horas: vehiculo.tipoCobro === "HORA" ? HORAS_MINIMAS : null, costoLogistica: (() => { const c = costoSalidaSinIva(vehiculo, fecha, HORAS_MINIMAS); return c === null ? null : conIvaLogistica(c); })(), orden: (ultimo._max.orden ?? -1) + 1 } });
   refrescar();
   return costoVehiculoEnFecha(vehiculo, fecha) === null ? { ok: true, aviso: `${titulo(vehiculo.nombre)} no tiene costo para este día: cargale el valor en la hoja de ruta (sin costo no se puede dejar lista la hoja ni imprimirla).` } : { ok: true };
 }
@@ -155,12 +161,30 @@ export async function guardarCostoLogistica(salidaId: string, texto: string): Pr
   await exigirOficina();
   const costo = texto.trim() ? leerMonto(texto) : null;
   if (texto.trim() && (costo === null || costo < 0)) return { ok: false, error: "El costo tiene que ser un monto válido." };
-  const salida = await db.salida.findUnique({ where: { id: salidaId }, include: { vehiculo: { select: { costoLogistico: true, costosPorDia: true } } } });
+  const salida = await db.salida.findUnique({ where: { id: salidaId }, include: { vehiculo: { select: { costoLogistico: true, costosPorDia: true, tipoCobro: true } } } });
   if (!salida) return { ok: false, error: "Ese vehículo ya no está en el día." };
   if (costoVehiculoEnFecha(salida.vehiculo, salida.fecha.toISOString().slice(0, 10)) !== null) return { ok: false, error: "El costo de este vehículo viene de Vehículos y no se cambia desde la hoja de ruta." };
   if (await db.diaCerrado.findUnique({ where: { fecha: salida.fecha } })) return { ok: false, error: "El día está cerrado." };
   if (salida.costoLogistica !== null && (await db.diaListo.findUnique({ where: { fecha: salida.fecha } }))) return { ok: false, error: "La hoja está lista: para cambiar el costo hay que volver a armarla." };
   await db.salida.update({ where: { id: salidaId }, data: { costoLogistica: costo } });
+  refrescar();
+  return { ok: true };
+}
+
+/** Horas estimadas de una vuelta de un vehículo que cobra por hora (mínimo 8). Recalcula el costo (valor de la hora + IVA × horas). Con la hoja lista hay que volver a armarla. */
+export async function guardarHoras(salidaId: string, texto: string): Promise<Resultado> {
+  await exigirOficina();
+  const horas = Number(texto.trim().replace(",", "."));
+  if (!texto.trim() || !Number.isFinite(horas)) return { ok: false, error: "Escribí las horas estimadas (ej. 8 o 9,5)." };
+  if (horas < HORAS_MINIMAS) return { ok: false, error: `El mínimo son ${HORAS_MINIMAS} horas.` };
+  if (horas > 24) return { ok: false, error: "Un día no tiene más de 24 horas." };
+  const salida = await db.salida.findUnique({ where: { id: salidaId }, include: { vehiculo: { select: { costoLogistico: true, costosPorDia: true, tipoCobro: true } } } });
+  if (!salida) return { ok: false, error: "Ese vehículo ya no está en el día." };
+  if (salida.vehiculo.tipoCobro !== "HORA") return { ok: false, error: "Este vehículo no cobra por hora." };
+  if (await db.diaCerrado.findUnique({ where: { fecha: salida.fecha } })) return { ok: false, error: "El día está cerrado." };
+  if (await db.diaListo.findUnique({ where: { fecha: salida.fecha } })) return { ok: false, error: "La hoja está lista: para cambiar las horas hay que volver a armarla." };
+  const c = costoSalidaSinIva(salida.vehiculo, salida.fecha.toISOString().slice(0, 10), horas);
+  await db.salida.update({ where: { id: salidaId }, data: { horas: Math.round(horas * 100) / 100, ...(c !== null ? { costoLogistica: conIvaLogistica(c) } : {}) } });
   refrescar();
   return { ok: true };
 }
@@ -258,7 +282,7 @@ export async function cambiarVehiculoSalida(salidaId: string, vehiculoId: string
   if (!vehiculo || !vehiculo.activo || vehiculo.eliminado) return { ok: false, error: "Ese vehículo no está disponible." };
   if (vehiculo.id === salida.vehiculoId) return { ok: true };
   if (await db.salida.findFirst({ where: { fecha: salida.fecha, vehiculoId } })) return { ok: false, error: "Ese vehículo ya sale ese día." };
-  await db.salida.update({ where: { id: salidaId }, data: { vehiculoId, costoLogistica: (() => { const c = costoVehiculoEnFecha(vehiculo, salida.fecha.toISOString().slice(0, 10)); return c === null ? null : conIvaLogistica(c); })() } });
+  await db.salida.update({ where: { id: salidaId }, data: { vehiculoId, horas: vehiculo.tipoCobro === "HORA" ? HORAS_MINIMAS : null, costoLogistica: (() => { const c = costoSalidaSinIva(vehiculo, salida.fecha.toISOString().slice(0, 10), HORAS_MINIMAS); return c === null ? null : conIvaLogistica(c); })() } });
   refrescar();
   return costoVehiculoEnFecha(vehiculo, salida.fecha.toISOString().slice(0, 10)) === null ? { ok: true, aviso: `${titulo(vehiculo.nombre)} no tiene costo para este día: cargale el valor en la hoja de ruta.` } : { ok: true };
 }

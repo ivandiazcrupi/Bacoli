@@ -19,11 +19,11 @@ function FilaArrastrable({ vehiculo }: { vehiculo: DatosVehiculo }) {
         {...listeners}
         title="Arrastrá para cambiar el orden"
         aria-label={`Arrastrar ${vehiculo.nombre} para cambiar el orden`}
-        className="absolute left-1 top-1/2 z-10 h-8 w-5 -translate-y-1/2 cursor-grab touch-none select-none rounded text-base leading-none text-stone-500 hover:bg-crema-100 active:cursor-grabbing"
+        className="absolute left-1 top-8 z-10 h-8 w-5 cursor-grab touch-none select-none rounded text-base leading-none text-stone-500 hover:bg-crema-100 active:cursor-grabbing"
       >
         ⋮⋮
       </button>
-      <FilaVehiculo vehiculo={vehiculo} verCosto />
+      <FilaVehiculo vehiculo={vehiculo} />
     </div>
   );
 }

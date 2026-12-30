@@ -184,6 +184,18 @@ export function costoVehiculoEnFecha(v: { costoLogistico: unknown; costosPorDia?
   return v.costoLogistico === null || v.costoLogistico === undefined ? null : Number(v.costoLogistico);
 }
 
+/** Los vehículos que cobran por hora tienen un mínimo de horas por día (de ahí para arriba se cobra lo estimado). */
+export const HORAS_MINIMAS = 8;
+
+/** Costo (SIN IVA) de una vuelta: por día = el valor del día; por hora = valor de la hora × horas estimadas (mínimo 8; sin cargar se toma el mínimo). Sin valor cargado para ese día = null. */
+export function costoSalidaSinIva(v: { costoLogistico: unknown; costosPorDia?: unknown; tipoCobro?: string | null }, fecha: string, horas?: unknown): number | null {
+  const tarifa = costoVehiculoEnFecha(v, fecha);
+  if (tarifa === null) return null;
+  if (v.tipoCobro !== "HORA") return tarifa;
+  const h = horas === null || horas === undefined ? HORAS_MINIMAS : Number(horas);
+  return Math.round(tarifa * Math.max(Number.isFinite(h) ? h : HORAS_MINIMAS, HORAS_MINIMAS) * 100) / 100;
+}
+
 /**
  * Productos "de afuera" de un grupo de pedidos: todo lo que NO es pizza, prepizza ni focaccia (latas, fideos, accesorios, pizzeta…), juntando
  * los iguales y sumando lo cobrado más lo sin cargo. No incluye el envío ni los combos (el combo cuenta como prepizza).

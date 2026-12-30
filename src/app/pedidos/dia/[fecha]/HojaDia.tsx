@@ -11,12 +11,12 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import { CampoMonto } from "@/components/CampoMonto";
 import { formatoPesos, leerMonto, milesDeBase } from "@/lib/numeros";
-import { UNIDADES_POR_PAQUETE, num } from "@/lib/ruta";
+import { HORAS_MINIMAS, UNIDADES_POR_PAQUETE, num } from "@/lib/ruta";
 import { enlaceWhatsApp } from "@/lib/telefonos";
 import { BotonRemito } from "../../BotonRemito";
 import { normalizarFactura, soloNumeroFactura } from "@/lib/remito";
 import { asignarADia, marcarPagoWeb } from "../../actions";
-import { agregarSalida, asignarAVehiculo, devolverAPedidos, guardarCostoLogistica, cambiarVehiculoSalida, moverSalida, ordenarSalida, quitarSalida } from "../../ruta/actions";
+import { agregarSalida, asignarAVehiculo, devolverAPedidos, guardarCostoLogistica, cambiarVehiculoSalida, guardarHoras, moverSalida, ordenarSalida, quitarSalida } from "../../ruta/actions";
 import { emitirRemitosDia } from "../../remito/actions";
 import { avisarLogistica, deshacerAvisoLogistica } from "../actions";
 import { cerrarDia, dejarEnCuentaCorriente, dejarListo, reabrirHoja, aprobarCostoDia, deshacerCobro, guardarNumeroFactura, marcarEntrega, reabrirDia, registrarCobro, registrarNoEntrega, type Resultado } from "../actions";
@@ -71,7 +71,7 @@ export type Silueta = {
   destino: string; // qué pasó después: "Se entregó el 9/10", "Reprogramado: Jue 9/10", "En Pedidos, esperando día"…
 };
 
-export type SalidaInfo = { id: string; nombre: string; patente: string; capacidad: number | null; repartidorId: string; costo: string; costoFijo: boolean };
+export type SalidaInfo = { id: string; nombre: string; patente: string; capacidad: number | null; repartidorId: string; costo: string; costoFijo: boolean; porHora: boolean; horas: string; tarifaHoraIva: number };
 export type Opcion = { id: string; nombre: string };
 
 // Todo entra a lo ancho (sin deslizar): columnas justas y todo centrado.
@@ -583,7 +583,18 @@ function CostoLogistica({ salida, unidades, tope, cerrado }: { salida: SalidaInf
   const [texto, setTexto] = useState(milesDeBase(salida.costo));
   const [error, setError] = useState("");
   const [, empezar] = useTransition();
-  const costo = texto.trim() ? leerMonto(texto) : null;
+  const [horasTxt, setHorasTxt] = useState(salida.horas.replace(".", ","));
+  const horasNum = Number(horasTxt.replace(",", "."));
+  const horasCobradas = Number.isFinite(horasNum) ? Math.max(horasNum, HORAS_MINIMAS) : HORAS_MINIMAS;
+  const costo = salida.porHora ? Math.round(salida.tarifaHoraIva * horasCobradas * 100) / 100 : texto.trim() ? leerMonto(texto) : null;
+  const guardarLasHoras = () => {
+    setError("");
+    empezar(async () => {
+      const r = await guardarHoras(salida.id, horasTxt);
+      if (!r.ok) setError(r.error ?? "No se pudo guardar.");
+      else router.refresh();
+    });
+  };
   const porUnidad = costo !== null && unidades > 0 ? costo / unidades : null;
   const pasa = porUnidad !== null && porUnidad > tope;
   const guardar = () => {
@@ -606,11 +617,21 @@ function CostoLogistica({ salida, unidades, tope, cerrado }: { salida: SalidaInf
       <p className={`text-xs tabular-nums ${pasa ? "font-semibold text-rojo-700" : "text-stone-500"}`}>
         tope {formatoPesos(tope)}{pasa && porUnidad !== null ? ` · se pasa ${formatoPesos(porUnidad - tope)}` : ""}
       </p>
+      {salida.porHora ? (
+        <label className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-stone-500" title={`Por hora: ${formatoPesos(salida.tarifaHoraIva)} la hora con IVA. El mínimo son ${HORAS_MINIMAS} horas.`}>
+          <span>Horas estimadas</span>
+          <input value={horasTxt} onChange={(e) => setHorasTxt(e.target.value)} disabled={cerrado} inputMode="decimal" onBlur={guardarLasHoras} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="h-7 w-14 rounded border border-stone-300 bg-white px-1.5 text-center text-sm font-semibold tabular-nums text-stone-800 focus:border-stone-500 focus:outline-none disabled:opacity-60" aria-label="Horas estimadas de trabajo (mínimo 8)" />
+          <span className="tabular-nums">× {formatoPesos(salida.tarifaHoraIva)}/h = {formatoPesos(costo ?? 0)} con IVA</span>
+          {unidades > 0 && <span className="tabular-nums">÷ {num(unidades)} un.</span>}
+        </label>
+      ) : (
       <label className="flex items-center justify-center gap-1.5 text-xs text-stone-500" title={salida.costoFijo ? "Este costo viene de Vehículos y no se cambia acá." : "Costo de esta vuelta de este día, con IVA. Escribilo para cargarlo."}>
         <span>{salida.costoFijo ? "🔒 " : ""}Vuelta (con IVA)</span>
         <CampoMonto valor={texto} onValor={setTexto} disabled={cerrado || salida.costoFijo} placeholder="Cargar" onBlur={guardar} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className={`h-7 w-28 rounded border bg-white px-1.5 text-center text-sm font-semibold tabular-nums text-stone-800 focus:border-stone-500 focus:outline-none disabled:opacity-60 ${costo === null ? "border-stone-400" : "border-stone-300"}`} aria-label="Costo de logística de esta vuelta, con IVA" />
         {costo !== null && unidades > 0 && <span className="tabular-nums">÷ {num(unidades)} un.</span>}
       </label>
+      )}
+      {salida.porHora && horasNum < HORAS_MINIMAS && <p className="text-[11px] font-semibold text-rojo-700">El mínimo son {HORAS_MINIMAS} horas (se cobran {HORAS_MINIMAS}).</p>}
       {costo === null && <p className="text-[11px] text-stone-500">Hay que cargarlo para dejar lista e imprimir.</p>}
       {error && <p className="text-[11px] font-semibold text-rojo-700" role="alert">{error}</p>}
     </>
