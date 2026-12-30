@@ -14,11 +14,11 @@ const prom = (v: number[]) => (v.length ? v.reduce((t, x) => t + x, 0) / v.lengt
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const HISTORIA = 180; // días de historia que se miran para conocer el ritmo de cada cliente
 
-type Fila = { f: string; web: boolean; clienteId: string | null; barrio: string; zona: string; neto: number; uni: number; tomate: number; cebolla: number; pizzas: number; foc: number };
+export type Fila = { f: string; web: boolean; clienteId: string | null; barrio: string; zona: string; neto: number; uni: number; tomate: number; cebolla: number; pizzas: number; foc: number };
 
 export type Totales = { pedidos: number; neto: number; uni: number; tomate: number; cebolla: number; pizzas: number; foc: number; clientes: number; ticket: number; pedidosPorCliente: number; uniPorPedido: number; precioUni: number; netoMay: number; netoWeb: number; pedidosMay: number; pedidosWeb: number };
 
-function totales(filas: Fila[]): Totales {
+export function totales(filas: Fila[]): Totales {
   const suma = (fn: (x: Fila) => number) => filas.reduce((t, x) => t + fn(x), 0);
   const may = filas.filter((x) => !x.web), web = filas.filter((x) => x.web);
   const clientes = new Set(may.map((x) => x.clienteId)).size;

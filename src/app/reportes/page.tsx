@@ -53,6 +53,15 @@ export default async function Reportes() {
               <span className="justify-self-start border border-stone-800 bg-stone-800 px-5 py-2.5 text-sm font-semibold text-white group-hover:bg-stone-700 md:justify-self-end">Abrir informe ›</span>
             </Link>
 
+            <Link href="/reportes/semanal" className="group grid gap-6 border border-stone-300 bg-white p-6 transition-colors hover:border-stone-500 md:grid-cols-[1fr_auto] md:items-center">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#026433]">Informe</p>
+                <p className="mt-1 text-xl font-bold tracking-tight text-stone-900">Semana a semana y mes a mes</p>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600">Elegís una semana (o un mes) y la compara con la anterior y con el promedio de las anteriores. Muestra día a día, quién faltó, quién se movió y, para toda la cartera, cómo viene cada cliente y qué % de la facturación representa.</p>
+              </div>
+              <span className="justify-self-start border border-stone-800 bg-stone-800 px-5 py-2.5 text-sm font-semibold text-white group-hover:bg-stone-700 md:justify-self-end">Abrir informe ›</span>
+            </Link>
+
             <div>
               <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-stone-400">Próximos informes</p>
               <div className="grid gap-4 md:grid-cols-3">
