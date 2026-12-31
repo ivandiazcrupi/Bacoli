@@ -8,7 +8,7 @@ import { exigirOficina } from "@/lib/session";
 import { enlaceWhatsApp } from "@/lib/telefonos";
 import { NombreDelPdf } from "../../cuentas/[id]/estado/NombreDelPdf";
 import { BarraImpresion } from "../../pedidos/remito/BarraImpresion";
-import { Accion, Barras, Divergente, Etiquetas, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, larga, millones, num, pesos, variacion } from "../ui";
+import { INTER, LORA, Lectura, Accion, Barras, Divergente, Etiquetas, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, larga, millones, num, pesos, variacion } from "../ui";
 
 export function generateMetadata() {
   const [a, m, d] = hoy().split("-");
@@ -53,6 +53,15 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
   const total = r.serie.length;
   const ordinal = r.posicion === 1 ? `la mejor ${unidad}` : `la ${r.posicion}ª mejor ${unidad}`;
 
+
+  // ── Lecturas escritas ──
+  const mejorDia = [...r.desglose].sort((x, y) => y.a - y.b - (x.a - x.b))[0];
+  const peorDia = [...r.desglose].sort((x, y) => x.a - x.b - (y.a - y.b))[0];
+  const zPeor = [...r.zonas].sort((x, y) => x.a - x.prom - (y.a - y.prom))[0];
+  const zMejor = [...r.zonas].sort((x, y) => y.a - y.prom - (x.a - x.prom))[0];
+  const vPeor = [...r.vendedores].sort((x, y) => x.a - x.prom - (y.a - y.prom))[0];
+  const topS = c.todos[0];
+
   const acciones: { n: string; t: ReactNode; rojo?: boolean }[] = [];
   if (c.faltaron.length) acciones.push({ n: String(c.faltaron.length), rojo: true, t: <><b>Llamar a los clientes que suelen pedir y esta {unidad} no pidieron</b> (≈ {millones(c.plataFaltante)} por {unidad} que no entró). Empezar por {c.faltaron.slice(0, 3).map((f) => f.nombre).join(", ")}.</> });
   if (c.bajan.length) acciones.push({ n: String(c.bajan.length), rojo: true, t: <><b>Preguntarle a los que pidieron bastante menos de lo habitual:</b> {c.bajan.slice(0, 3).map((f) => f.nombre).join(", ")}.</> });
@@ -86,13 +95,13 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
       </div>
 
       <div className="space-y-5 py-5 print:space-y-0 print:py-0">
-        <section className="mx-auto w-full max-w-[210mm] bg-white px-[13mm] py-[11mm] shadow-sm print:max-w-none print:p-0 print:shadow-none" style={{ color: TINTA, fontFamily: "Helvetica, Arial, sans-serif" }}>
+        <section className="mx-auto w-full max-w-[210mm] bg-white px-[13mm] py-[11mm] shadow-sm print:max-w-none print:p-0 print:shadow-none" style={{ color: TINTA, fontFamily: INTER }}>
           <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: TINTA }}>
             <p className="text-[10px] font-bold uppercase tracking-[0.3em]"><span style={{ color: VERDE }}>BACOLI</span> · Reporte {modo === "semana" ? "semanal" : "mensual"}</p>
             <p className="text-[10px]" style={{ color: GRIS }}>{larga(r.hoy)}</p>
           </div>
           <p className="mt-8 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: GRIS }}>{nom}{r.enCurso ? " · en curso" : ""}</p>
-          <p className="mt-1 text-[38px] font-bold leading-[1.04] tracking-tight" style={{ color: colorT }}>{titular}</p>
+          <p className="mt-1 text-[44px] font-semibold leading-[1.05]" style={{ color: colorT, fontFamily: LORA }}>{titular}</p>
           <p className="mt-3 max-w-[160mm] text-[14px] leading-snug">
             Se facturaron <b>{pesos(A.neto)}</b> en {num(A.pedidos)} entregas
             {vsProm !== null && <>: <b style={{ color: vsProm >= 0 ? VERDE : ROJO }}>{vsProm >= 0 ? "+" : "−"}{num(Math.abs(vsProm), 1)}%</b> contra el promedio de {r.nProm4 === 1 ? `la ${unidad}` : `las ${r.nProm4} ${unidad === "semana" ? "semanas" : "meses"}`} anteriores</>}
@@ -131,6 +140,11 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
         </section>
 
         <Seccion id="evolucion" n="01" kicker="Evolución" titulo={modo === "semana" ? "Día a día y semana a semana" : "Semana a semana y mes a mes"} bajada={modo === "semana" ? "Cada día de la semana contra el promedio de ese mismo día en las 4 semanas anteriores (un martes se compara con martes)." : "Cada semana del mes contra el promedio de las 4 semanas anteriores."} corte>
+          <Lectura
+            pasa={<>Esta {unidad} se facturaron <b>{pesos(A.neto)}</b>: {vsProm !== null ? <>{num(Math.abs(vsProm), 1)}% {vsProm >= 0 ? "por encima" : "por debajo"} del promedio de las {r.nProm4} anteriores</> : "sin promedio para comparar"}{vsPrev !== null ? <> y {num(Math.abs(vsPrev), 1)}% {vsPrev >= 0 ? "más" : "menos"} que {modo === "semana" ? "la semana" : "el mes"} anterior</> : null}. Entre las últimas {total} fue {ordinal}.{mejorDia && mejorDia.a - mejorDia.b > 0 ? <> El mejor tramo fue <b>{mejorDia.nombre}</b> (+{millones(mejorDia.a - mejorDia.b)} sobre lo normal).</> : null}{peorDia && peorDia.a - peorDia.b < 0 ? <> El más flojo fue <b>{peorDia.nombre}</b> ({millones(peorDia.a - peorDia.b)} bajo lo normal).</> : null}</>}
+            importa={<>Una {unidad} suelta puede ser mala suerte; lo que importa es si se repite. Mirar el cuadro de arriba: si la facturación bajó pero los clientes que pidieron no, el problema es el tamaño o la frecuencia del pedido; si bajaron los clientes, se están yendo o espaciando.</>}
+            hacer={<>{baja ? "Revisar qué tramo cayó y ver, en la hoja siguiente, qué clientes no pidieron." : "Sostener el ritmo: mirar en la hoja siguiente qué clientes se movieron para no perder los que se atrasan."}</>}
+          />
           <Divergente filas={r.desglose.map((d) => ({ nombre: d.nombre, sub: `${d.sub ? d.sub + " · " : ""}${d.pedidos} entregas · ${num(d.uni)} u.`, delta: d.a - d.b, derecha: <><b>{millones(d.a)}</b> <span style={{ color: GRIS }}>vs {millones(d.b)}</span> <Var a={d.a} b={d.b} /></> }))} />
           <p className="mt-1 text-[9.5px]" style={{ color: GRIS }}>La barra muestra cuánto más (verde) o menos (rojo) se facturó que el promedio de referencia.</p>
 
@@ -145,6 +159,11 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
         </Seccion>
 
         <Seccion id="clientes" n="02" kicker="Clientes" titulo={`Quién faltó y quién se movió esta ${unidad}`} bajada={`Se compara a cada cliente contra su costumbre: lo que pidió en promedio en las ${r.nProm4} ${unidad === "semana" ? "semanas" : "meses"} anteriores. Pidieron ${num(c.pidieron)} clientes (antes ${num(c.pidieronPrev)}, promedio ${num(c.pidieronProm, 1)}).`} corte>
+          <Lectura
+            pasa={<>Pidieron <b>{num(c.pidieron)}</b> clientes (antes {num(c.pidieronPrev)}, promedio {num(c.pidieronProm, 1)}). <b>{c.faltaron.length}</b> suelen pedir y esta {unidad} no pidieron (≈ {millones(c.plataFaltante)} que no entró). <b>{c.bajan.length}</b> pidieron bastante menos que lo habitual, <b>{c.suben.length}</b> bastante más y <b>{c.nuevos.length}</b> son nuevos.</>}
+            importa={<>Los que faltan son la explicación más directa de una caída, y son los más fáciles de recuperar porque ya nos conocen. Los que piden menos avisan de un problema antes de que se vayan. Los que piden más muestran dónde hay espacio para crecer.</>}
+            hacer={<>{c.faltaron.length ? <>Llamar hoy a {c.faltaron.slice(0, 3).map((f) => f.nombre).join(", ")}. </> : null}Preguntar qué pasó antes de ofrecer nada, y anotar la respuesta en la ficha del cliente.</>}
+          />
           <SubTitulo>Suelen pedir y no pidieron ({c.faltaron.length})</SubTitulo>
           <p className="mb-1 text-[10px]" style={{ color: GRIS }}>Pidieron en al menos 2 de los {r.nProm4} {unidad === "semana" ? "semanas" : "meses"} anteriores y esta vez nada. Se excluyen los que ya tienen un pedido en camino.</p>
           <div className="grid gap-2 border-b-2 px-1 pb-1 text-[8.5px] font-bold uppercase tracking-[0.12em]" style={{ gridTemplateColumns: "14px 2fr 1.1fr 1.3fr 1fr", color: GRIS, borderColor: TINTA }}>
@@ -183,6 +202,11 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
         </Seccion>
 
         <Seccion id="donde" n="03" kicker="Detalle" titulo="Dónde, qué y qué falló" bajada={`Zona y vendedor (mayoristas): esta ${unidad}, la anterior y el promedio de las ${r.nProm4} anteriores.`} corte>
+          <Lectura
+            pasa={<>{zPeor && zPeor.a < zPeor.prom ? <>La zona más floja es <b>{zPeor.nombre}</b> ({millones(zPeor.a)} contra un promedio de {millones(zPeor.prom)}). </> : null}{zMejor && zMejor.a > zMejor.prom ? <>La más fuerte es <b>{zMejor.nombre}</b> ({millones(zMejor.a)} contra {millones(zMejor.prom)}). </> : null}{vPeor && vPeor.a < vPeor.prom ? <>Entre los vendedores, <b>{vPeor.nombre}</b> quedó más abajo de su promedio. </> : null}Entregas fallidas: <b>{num(fallas.fallidas.a)}</b> (promedio {num(fallas.fallidas.prom, 1)}); cancelados: <b>{num(fallas.cancelados.a)}</b> (promedio {num(fallas.cancelados.prom, 1)}).{fallas.motivos[0] ? <> Motivo más repetido: “{fallas.motivos[0].motivo}”.</> : null}</>}
+            importa={<>Si la baja se concentra en una zona o un vendedor, el problema es de cobertura o seguimiento ahí, no del producto. Las fallas y cancelaciones por encima de lo normal son ventas ya hechas que no se cobraron.</>}
+            hacer={<>Hablar con quien atiende la cartera más floja y revisar el motivo de las fallas más repetidas para corregir el proceso.</>}
+          />
           <div className="grid grid-cols-2 gap-6">
             <div>
               <SubTitulo>Por zona</SubTitulo>
@@ -212,6 +236,11 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
         </Seccion>
 
         <Seccion id="todos" n="04" kicker="Cartera completa" titulo="Todos los clientes: cómo vienen" bajada={`Cada cliente que pidió esta ${unidad} o suele pedir, contra su promedio de las ${r.nProm4} ${unidad === "semana" ? "semanas" : "meses"} anteriores. “Crece” = 15% o más sobre su promedio; “Baja” = 15% o más debajo. El % es lo que representa de la facturación a mayoristas.`} corte>
+          <Lectura
+            pasa={<>De la cartera, <b>{c.conteoEstados.crece}</b> clientes crecen, <b>{c.conteoEstados.estable}</b> están estables, <b>{c.conteoEstados.baja}</b> bajan, <b>{c.conteoEstados.no}</b> no pidieron y <b>{c.conteoEstados.nuevo}</b> son nuevos.{topS ? <> El que más pesa es <b>{topS.nombre}</b> ({num(topS.peso, 1)}% de la facturación a mayoristas).</> : null} Los 10 principales concentran el {num(c.concentracion)}%.</>}
+            importa={<>Mirar solo el total esconde quién lo mueve. Esta tabla separa a los que sostienen la venta de los que se enfrían, y muestra qué parte del negocio depende de pocos clientes.</>}
+            hacer={<>Ordenar por “Cambio” para ver primero a los que más bajaron y llamar a los de mayor peso. Cuidar a los que crecen: son los que más pueden dar.</>}
+          />
           <div className="mb-3 grid grid-cols-5 border-y" style={{ borderColor: LINEA }}>
             {([["crece", "Crecen"], ["estable", "Estables"], ["baja", "Bajan"], ["no", "No pidieron"], ["nuevo", "Nuevos"]] as const).map(([k, t], i) => (
               <div key={k} className={`px-3 py-3 ${i ? "border-l" : ""}`} style={{ borderColor: LINEA }}>

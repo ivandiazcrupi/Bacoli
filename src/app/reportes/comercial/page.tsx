@@ -7,7 +7,7 @@ import { exigirOficina } from "@/lib/session";
 import { enlaceWhatsApp } from "@/lib/telefonos";
 import { NombreDelPdf } from "../../cuentas/[id]/estado/NombreDelPdf";
 import { BarraImpresion } from "../../pedidos/remito/BarraImpresion";
-import { Accion, Barras, CREMA, Divergente, Etiquetas, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, corta, larga, millones, num, pesos, variacion } from "../ui";
+import { INTER, LORA, Lectura, Accion, Barras, CREMA, Divergente, Etiquetas, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, corta, larga, millones, num, pesos, variacion } from "../ui";
 
 const OPCIONES = [4, 8, 12];
 
@@ -76,6 +76,20 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
   const principal = [...r.puente].filter((p) => p.monto !== 0).sort((x, y) => (abajo ? x.monto - y.monto : y.monto - x.monto))[0];
   const pesoMotor = [...r.motor].filter((m) => !m.sub && m.peso !== null).sort((x, y) => Math.abs(y.peso as number) - Math.abs(x.peso as number))[0];
 
+
+  // ── Lecturas escritas (cada análisis explica con palabras lo que dicen los números) ──
+  const sube = (n: number) => (n >= 0 ? "subió" : "bajó");
+  const peor = [...r.puente].filter((p) => p.monto < 0).sort((x, y) => x.monto - y.monto)[0];
+  const mejor = [...r.puente].filter((p) => p.monto > 0).sort((x, y) => y.monto - x.monto)[0];
+  const zPeor = [...donde.zonas].sort((x, y) => x.a - x.b - (y.a - y.b))[0];
+  const zMejor = [...donde.zonas].sort((x, y) => y.a - y.b - (x.a - x.b))[0];
+  const vPeor = [...donde.vendedores].sort((x, y) => x.a - x.b - (y.a - y.b))[0];
+  const bPeor = donde.barriosCaen[0];
+  const bMejor = donde.barriosSuben[0];
+  const dif = A.neto - B.neto;
+  const ultimaSem = r.serie.filter((s) => !s.enCurso).slice(-1)[0];
+  const bajoProm = ultimaSem && r.promedioSemanal > 0 ? variacion(ultimaSem.t.neto, r.promedioSemanal) : null;
+
   // ── Qué hay que hacer ──
   const nombres = (l: LlamadoCliente[], n = 3) => l.slice(0, n).map((c) => c.nombre).join(", ");
   const acciones: { n: string; t: ReactNode }[] = [];
@@ -108,12 +122,12 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
 
       <div className="space-y-5 py-5 print:space-y-0 print:py-0">
         {/* ── RESUMEN ── */}
-        <section id="resumen" className="mx-auto w-full max-w-[210mm] scroll-mt-28 bg-white px-[13mm] py-[11mm] shadow-sm print:max-w-none print:scroll-mt-0 print:p-0 print:shadow-none" style={{ color: TINTA, fontFamily: "Helvetica, Arial, sans-serif" }}>
+        <section id="resumen" className="mx-auto w-full max-w-[210mm] scroll-mt-28 bg-white px-[13mm] py-[11mm] shadow-sm print:max-w-none print:scroll-mt-0 print:p-0 print:shadow-none" style={{ color: TINTA, fontFamily: INTER }}>
           <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: TINTA }}>
             <p className="text-[10px] font-bold uppercase tracking-[0.3em]"><span style={{ color: VERDE }}>BACOLI</span> · Reporte comercial</p>
             <p className="text-[10px]" style={{ color: GRIS }}>{larga(r.hoy)}</p>
           </div>
-          <p className="mt-9 text-[40px] font-bold leading-[1.02] tracking-tight" style={{ color: colorTitular }}>{titular}</p>
+          <p className="mt-9 text-[44px] font-semibold leading-[1.05]" style={{ color: colorTitular, fontFamily: LORA }}>{titular}</p>
           <p className="mt-2 text-[15px] leading-snug" style={{ color: GRIS }}>en las últimas {semanas} semanas, del {larga(r.iniA)} al {larga(r.finA)}, comparado con las {semanas} anteriores.</p>
           {principal && (
             <p className="mt-4 max-w-[150mm] text-[13px] leading-snug">
@@ -154,6 +168,11 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
 
         {/* ── POR QUÉ ── */}
         <Seccion id="porque" n="01" kicker="Diagnóstico" titulo="Por qué cambió la facturación" bajada="Cada cliente de los mayoristas cae en un solo grupo. Sumando los grupos se llega exactamente de la facturación anterior a la actual." corte>
+          <Lectura
+            pasa={<>En las últimas {semanas} semanas se facturaron <b>{pesos(A.neto)}</b>, contra {pesos(B.neto)} en las {semanas} anteriores: {dif >= 0 ? "una suba" : "una caída"} de <b>{pesos(Math.abs(dif))}</b>{vF !== null ? ` (${num(Math.abs(vF), 1)}%)` : ""}.{peor ? <> Lo que más restó fue <b>{peor.titulo.toLowerCase()}</b> ({millones(peor.monto)}{peor.clientes ? `, ${peor.clientes} clientes` : ""}).</> : null}{mejor ? <> Lo que más sumó fue <b>{mejor.titulo.toLowerCase()}</b> (+{millones(mejor.monto)}).</> : null} Hubo {num(r.activosA)} clientes que pidieron, contra {num(r.activosB)} antes.</>}
+            importa={<>La facturación de mayoristas es el producto de tres cosas: cuántos clientes piden, cuántas veces pide cada uno y cuánto vale cada entrega. Saber cuál de las tres se movió cambia por completo qué conviene hacer: si se pierden clientes hay que ir a buscarlos; si piden menos veces hay que recordarles; si el ticket es más chico hay que mirar el tamaño del pedido y el precio.{pesoMotor && pesoMotor.peso !== null ? <> En este período, el factor que más pesa es <b>{pesoMotor.titulo.toLowerCase()}</b> ({pesoMotor.peso > 0 ? `explica el ${num(Math.min(pesoMotor.peso, 999))}% del cambio` : `compensó el ${num(Math.abs(Math.max(pesoMotor.peso, -999)))}%`}).</> : null}</>}
+            hacer={abajo ? <>Ir directo a la hoja “A quién llamar”: ahí están los clientes que explican la caída, con su teléfono y qué preguntarles. No hace falta tocar precios antes de saber por qué se fueron.</> : <>Sostener lo que funciona: cuidar a los que más compran (hoja “Los que sostienen”) y no descuidar a los que se atrasan, para que la suba no se corte.</>}
+          />
           <div className="mb-3 flex items-end justify-between rounded-md px-4 py-3" style={{ background: PAPEL, border: `1px solid ${LINEA}` }}>
             <div><p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: GRIS }}>Antes ({corta(r.iniB)} al {corta(r.finB)})</p><p className="text-[20px] font-bold tabular-nums">{pesos(B.neto)}</p></div>
             <p className="pb-1 text-[16px]" style={{ color: GRIS }}>→</p>
@@ -182,6 +201,11 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
 
         {/* ── DÓNDE ── */}
         <Seccion id="donde" n="02" kicker="Ubicación" titulo="Dónde cayó y dónde creció" bajada="La misma comparación, cortada por zona, por vendedor y por barrio (solo mayoristas). Las barras muestran el cambio en pesos.">
+          <Lectura
+            pasa={<>{zPeor && zPeor.a - zPeor.b < 0 ? <>La zona que más cayó es <b>{zPeor.nombre}</b> ({millones(zPeor.a - zPeor.b)}, de {zPeor.clientesB} a {zPeor.clientesA} clientes). </> : <>Ninguna zona cayó. </>}{zMejor && zMejor.a - zMejor.b > 0 ? <>La que más creció es <b>{zMejor.nombre}</b> (+{millones(zMejor.a - zMejor.b)}). </> : null}{vPeor && vPeor.a - vPeor.b < 0 ? <>Entre los vendedores, la cartera de <b>{vPeor.nombre}</b> es la que más bajó ({millones(vPeor.a - vPeor.b)}). </> : null}{bPeor ? <>El barrio más golpeado es <b>{bPeor.nombre}</b> ({millones(bPeor.delta)}){bMejor ? <>, y el que más crece es <b>{bMejor.nombre}</b> (+{millones(bMejor.delta)})</> : null}.</> : null}</>}
+            importa={<>Si la caída se concentra en una zona, un vendedor o unos pocos barrios, el problema es puntual (cobertura, seguimiento o un competidor local) y se arregla ahí. Si está repartida pareja, es algo general: producto, precio o el mercado.{bajoProm !== null ? <> La última semana completa estuvo {num(Math.abs(bajoProm), 1)}% {bajoProm < 0 ? "por debajo" : "por encima"} del promedio de las semanas del gráfico de abajo.</> : null}</>}
+            hacer={<>Hablar primero con quien atiende la cartera que más cayó{vPeor ? ` (${vPeor.nombre})` : ""} y revisar los barrios de la lista roja uno por uno: ¿cerraron comercios, entró otra marca, hubo entregas fallidas?</>}
+          />
           <div className="grid grid-cols-2 gap-6">
             <div>
               <SubTitulo>Por zona</SubTitulo>
@@ -213,13 +237,15 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
           <Barras items={r.serie.map((s) => ({ label: s.inicio, valor: s.t.clientes, enCurso: s.enCurso }))} fmt={(n) => num(n)} />
           <Etiquetas items={r.serie.map((s) => ({ clave: s.inicio, texto: corta(s.inicio), enCurso: s.enCurso }))} />
           <p className="mt-1 text-[9px] italic" style={{ color: GRIS }}>El número de abajo es el martes en que empieza cada semana. Barra punteada = semana en curso (incompleta). Línea roja = promedio de las semanas completas.</p>
-          <Accion titulo="Qué hacer con esto">
-            <p>Si una <b>zona o un vendedor</b> concentra la caída, el problema no es general: es de cobertura o de seguimiento. Hablar con quien atiende esa cartera antes que revisar precios. Si el gráfico muestra que <b>los clientes</b> bajan antes que la facturación, la caída viene de a poco y todavía se frena.</p>
-          </Accion>
         </Seccion>
 
         {/* ── QUÉ SE ESCAPA ── */}
         <Seccion id="escapa" n="03" kicker="Fugas" titulo="Lo que se nos escapa" bajada="Ventas que estuvimos cerca de hacer y no salieron: entregas que fallaron, pedidos cancelados y recambios por problemas de producto." corte>
+          <Lectura
+            pasa={<>En el período hubo <b>{num(e.fallidasA)}</b> entregas fallidas (antes {num(e.fallidasB)}){e.clientesConFallas ? `, que afectaron a ${e.clientesConFallas} cliente${e.clientesConFallas === 1 ? "" : "s"}` : ""}, <b>{num(e.canceladosA)}</b> pedidos cancelados (≈ {num(e.uniCancA)} unidades; antes {num(e.canceladosB)}) y <b>{num(e.recambiosA)}</b> unidades de recambio (antes {num(e.recambiosB)}).{e.motivos[0] ? <> El motivo de falla más repetido fue “{e.motivos[0].motivo}” ({e.motivos[0].n} {e.motivos[0].n === 1 ? "vez" : "veces"}).</> : null}</>}
+            importa={<>Una entrega fallida es una venta que ya estaba hecha y no se cobró; una cancelación es una venta que se perdió antes de salir; un recambio es producto que se regala porque algo salió mal. Las tres son plata que se escapa sin que el cliente haya decidido dejar de comprarnos, por eso son las más baratas de recuperar.</>}
+            hacer={<>Si el motivo se repite, corregir el proceso (confirmar horario, avisar antes de salir) en vez de insistir con el cliente. Ver qué clientes acumulan recambios y hablar con producción si siempre es el mismo producto.</>}
+          />
           <div className="grid grid-cols-3 gap-3">
             {[
               { t: "Entregas fallidas", a: e.fallidasA, b: e.fallidasB, ayuda: `${e.clientesConFallas} cliente${e.clientesConFallas === 1 ? "" : "s"} afectado${e.clientesConFallas === 1 ? "" : "s"}` },
@@ -236,9 +262,6 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
           </div>
           <SubTitulo>Por qué fallaron las entregas</SubTitulo>
           <Tabla cols="3fr 0.7fr" cabecera={["Motivo (como lo escribió el equipo)", "Veces"]} filas={e.motivos.map((m) => [m.motivo, num(m.n)])} vacio="No hubo entregas fallidas en el período." />
-          <Accion titulo="Qué hacer con esto">
-            <p>Cada <b>entrega fallida</b> es una venta ya hecha que no se cobró: si el motivo se repite (cerrado, no había nadie, sin plata), hay que arreglar el proceso, no al cliente. Los <b>recambios</b> altos señalan un problema de calidad o de armado de pedidos: ver a qué clientes se les repone más. Los clientes con entregas fallidas o cancelaciones figuran marcados en la lista de llamados.</p>
-          </Accion>
 
           <SubTitulo>Qué se vende (unidades)</SubTitulo>
           <Tabla cols="2fr 1fr 1fr 1fr" cabecera={["Producto", "Ahora", "Antes", "Cambio"]} filas={r.sabores.map((s) => [s.nombre, num(s.a), num(s.b), <Var key="v" a={s.a} b={s.b} />])} />
@@ -252,6 +275,11 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
 
         {/* ── A QUIÉN LLAMAR ── */}
         <Seccion id="llamar" n="04" kicker="Plan de acción" titulo="A quién llamar esta semana" bajada="Cada cliente se compara contra su propio ritmo (cada cuántos días suele pedir), no contra los demás. Ordenados por la plata que dejan por mes. Se excluyen los clientes que ya tienen un pedido en camino y los dados de baja." corte>
+          <Lectura
+            pasa={<>Hoy hay <b>{ll.totalPerdidos}</b> clientes que dejaron de pedir, <b>{ll.totalAtrasados}</b> que se atrasaron, <b>{ll.totalMenos}</b> que piden cada vez menos y <b>{ll.totalUnaVez}</b> que pidieron una sola vez.{ll.enJuego > 0 ? <> Entre los tres primeros grupos hay <b>≈ {millones(ll.enJuego)} por mes</b> en juego.</> : null}</>}
+            importa={<>Cada cliente se mide contra su propio ritmo, no contra el promedio: uno que pide cada 5 días y lleva 20 sin pedir es una alarma; uno que pide cada 30 y lleva 20, no. Por eso esta lista es más precisa que mirar “quién no compró este mes”. Está ordenada por la plata que cada uno deja por mes: empezar por arriba rinde más.</>}
+            hacer={<>Llamar o escribir esta semana, anotar la respuesta en la ficha del cliente y tildar el casillero. Con el tiempo, las respuestas dicen si el problema es el precio, el producto, la entrega o un competidor.</>}
+          />
           <div className="rounded-md px-4 py-3" style={{ background: `${CREMA}66`, border: `1px solid ${LINEA}` }}>
             <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: VERDE }}>Cómo conviene hablarles</p>
             <p className="mt-1 text-[11px] leading-snug">No empezar vendiendo: empezar <b>preguntando qué pasó</b>. Las respuestas típicas son cuatro: (1) vende menos y compra menos, (2) le compra a otro proveedor, (3) tuvo un problema con la entrega o el producto, (4) el precio. Cada respuesta pide una acción distinta, por eso conviene anotarla en la columna de resultado y cargarla en la ficha del cliente.</p>
@@ -265,6 +293,11 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
 
         {/* ── LOS QUE SOSTIENEN ── */}
         <Seccion id="sostienen" n="05" kicker="Cuidar y crecer" titulo="Los que sostienen el negocio" bajada="Los clientes que más compran, los nuevos, y los posibles clientes (leads) que esperan una respuesta." corte>
+          <Lectura
+            pasa={<>Los 10 clientes que más compran concentran el <b>{num(r.concentracion)}%</b> de la facturación a mayoristas{r.top10[0] ? <>; el primero es <b>{r.top10[0].nombre}</b> ({num(r.top10[0].peso, 1)}%)</> : null}. Entraron <b>{r.nuevos.length}</b> clientes nuevos y hay <b>{r.leadsParados.length}</b> leads con respuesta atrasada (de {r.leadsTotal} abiertos).</>}
+            importa={<>{r.concentracion > 50 ? "Con más de la mitad de la venta en diez clientes, perder uno solo se nota en la caja." : "La venta está repartida: perder un cliente puntual no mueve la aguja."} Los nuevos son la señal de si el negocio se renueva, y los leads son clientes que ya levantaron la mano.</>}
+            hacer={<>Visitar o llamar a los 10 principales con regularidad, preguntarles a los nuevos cómo les fue dentro de dos semanas y contestar hoy a los leads con más días de atraso.</>}
+          />
           <Tabla cols="0.3fr 2.2fr 1.2fr 1.2fr 1fr 0.8fr" cabecera={["#", "Cliente (vendedor)", "Facturación", "Antes", "Cambio", "% total"]} vacio="Sin entregas a mayoristas en el período."
             filas={r.top10.map((x, i) => [num(i + 1), <>{x.nombre} <span className="font-normal" style={{ color: GRIS }}>({x.vendedor})</span></>, pesos(x.neto), pesos(x.antes), x.antes > 0 ? <Var key="v" a={x.neto} b={x.antes} /> : <b key="n" style={{ color: VERDE }}>nuevo</b>, `${num(x.peso, 1)}%`])} />
           <p className="mt-1 text-[10px]" style={{ color: GRIS }}>Entre los 10 suman el {num(r.concentracion)}% de la facturación a mayoristas.{r.concentracion > 50 ? " Si uno solo se va, se nota: conviene visitarlos o llamarlos seguido." : ""}</p>
