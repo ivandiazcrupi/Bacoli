@@ -53,13 +53,23 @@ export type Puente = { clave: string; titulo: string; explica: string; monto: nu
 export async function reporteClientes(modo: Modo, ref: string) {
   const hoyStr = hoy();
   const K = modo === "semana" ? 12 : 6;
-  const nProm = modo === "semana" ? 4 : 3;
+  const nPromMax = modo === "semana" ? 4 : 3;
   const base = rangoDe(modo, ref, 0, null);
   const enCurso = hoyStr >= base.ini && hoyStr < base.fin;
   const avance: number | null = null; // se comparan períodos completos: lo ya asignado de este contra lo que terminó de los anteriores
   const rangos = Array.from({ length: K + 1 }, (_, k) => rangoDe(modo, ref, k, avance));
   const desdeDb = new Date(`${rangos[K].ini}T00:00:00Z`);
   const iniDb = new Date(`${base.ini}T00:00:00Z`), finDb = new Date(`${sumarDias(base.fin, 1)}T00:00:00Z`);
+
+  // Desde cuándo hay datos del sistema: los períodos que empiezan antes quedaron incompletos (no se usan para comparar).
+  const primerPedido = await db.pedido.aggregate({ where: { estado: { not: "CANCELADO" } }, _min: { creadoEn: true, fechaEntrega: true } });
+  const candidatos = [primerPedido._min.creadoEn ? fechaAR(primerPedido._min.creadoEn) : "", primerPedido._min.fechaEntrega ? primerPedido._min.fechaEntrega.toISOString().slice(0, 10) : ""].filter(Boolean).sort();
+  const desdeSistema = candidatos[0] ?? hoyStr;
+  let nValidos = 0;
+  while (nValidos < K && rangos[nValidos + 1].ini >= desdeSistema) nValidos += 1;
+  const nProm = Math.min(nPromMax, nValidos);
+  const hayAnterior = nValidos >= 1;
+  const semCompleta = (d: string) => inicioSemana(d) >= desdeSistema;
 
   const [pedidos, primeras, ultimasAntes, pendientesDb, fallidos, cancelados, altas] = await Promise.all([
     db.pedido.findMany({ where: { estado: { not: "CANCELADO" }, origen: { in: ["MAYORISTA", "WEB"] }, OR: [{ fechaEntrega: { gte: desdeDb } }, { fechaEntrega: null, estado: "ENTREGADO", creadoEn: { gte: desdeDb } }] }, include: { items: true } }),
@@ -86,15 +96,15 @@ export async function reporteClientes(modo: Modo, ref: string) {
   });
   const porRango = rangos.map((r) => filas.filter((x) => x.f >= r.ini && x.f <= r.corte));
   const ts: Totales[] = porRango.map((f) => totales(f));
-  const A = ts[0], Q = ts[1];
+  const A = ts[0], Q = hayAnterior ? ts[1] : totales([]);
   const promedio = (c: keyof Totales) => prom(ts.slice(1, 1 + nProm).map((t) => t[c]));
   const prom4 = { neto: promedio("neto"), pedidos: promedio("pedidos"), uni: promedio("uni"), clientes: promedio("clientes"), ticket: promedio("ticket"), netoWeb: promedio("netoWeb") };
-  const netos = ts.map((t) => t.neto);
+  const netos = [ts[0], ...ts.slice(1, 1 + nValidos)].map((t) => t.neto);
   const posicion = [...netos].sort((a, b) => b - a).indexOf(netos[0]) + 1;
 
   // Mapas por cliente y por período (solo mayoristas con cliente)
   const poRango = porRango.map((fs) => { const m = new Map<string, { neto: number; uni: number; primeraF: string }>(); for (const x of fs) { if (x.web || !x.clienteId) continue; const e = m.get(x.clienteId) ?? { neto: 0, uni: 0, primeraF: x.f }; e.neto += x.neto; e.uni += x.uni; if (x.f < e.primeraF) e.primeraF = x.f; m.set(x.clienteId, e); } return m; });
-  const P = poRango[0], PQ = poRango[1];
+  const P = poRango[0], PQ = hayAnterior ? poRango[1] : new Map<string, { neto: number; uni: number; primeraF: string }>();
   const hist = poRango.slice(1, 1 + nProm);
   const ultima = new Map<string, string>(); const fechasPor = new Map<string, Set<string>>();
   for (const x of filas) if (!x.web && x.clienteId) { if (x.f > (ultima.get(x.clienteId) ?? "")) ultima.set(x.clienteId, x.f); (fechasPor.get(x.clienteId) ?? fechasPor.set(x.clienteId, new Set()).get(x.clienteId)!).add(x.f); }
@@ -129,7 +139,7 @@ export async function reporteClientes(modo: Modo, ref: string) {
   dejaron.sort((a, b) => Number(b.fueraDeRitmo) - Number(a.fueraDeRitmo) || b.habitual - a.habitual);
   const volvieron: Volvio[] = [];
   for (const [id, v] of P) {
-    if (esNuevo(id) || PQ.has(id) || poRango[2]?.has(id)) continue;
+    if (!hayAnterior || esNuevo(id) || PQ.has(id) || (nValidos >= 2 && poRango[2]?.has(id))) continue;
     const ant = ultimaAntes.get(id);
     if (!ant) continue;
     volvieron.push({ id, nombre: nom(id), vendedor: vend(id), neto: v.neto, pausa: dias(ant, v.primeraF), ultimaAntes: ant, primeraAhora: v.primeraF });
@@ -178,7 +188,7 @@ export async function reporteClientes(modo: Modo, ref: string) {
     for (let d = 0; d < 7; d++) {
       const f = sumarDias(ref, d);
       const hoyEs = filas.filter((x) => x.f === f);
-      const h = [1, 2, 3, 4].map((k) => filas.filter((x) => x.f === sumarDias(f, -7 * k)).reduce((t, x) => t + x.neto, 0));
+      const h = [1, 2, 3, 4].filter((k) => semCompleta(sumarDias(f, -7 * k))).map((k) => filas.filter((x) => x.f === sumarDias(f, -7 * k)).reduce((t, x) => t + x.neto, 0));
       if (d === 5 && hoyEs.length === 0 && h.every((x) => x === 0)) continue;
       desglose.push({ nombre: NOM[d], sub: `${Number(f.slice(8))}/${Number(f.slice(5, 7))}${f > hoyStr ? " · todavía no llegó" : ""}`, a: hoyEs.reduce((t, x) => t + x.neto, 0), b: prom(h), pedidos: hoyEs.length });
     }
@@ -188,7 +198,7 @@ export async function reporteClientes(modo: Modo, ref: string) {
       const is = inicioSemana(ini), fs = sumarDias(is, 6);
       const a = is < base.ini ? base.ini : is, b = fs > base.fin ? base.fin : fs;
       const fi = filas.filter((x) => x.f >= a && x.f <= b);
-      const h = [1, 2, 3, 4].map((k) => filas.filter((x) => x.f >= sumarDias(is, -7 * k) && x.f <= sumarDias(fs, -7 * k)).reduce((t, x) => t + x.neto, 0));
+      const h = [1, 2, 3, 4].filter((k) => semCompleta(sumarDias(is, -7 * k))).map((k) => filas.filter((x) => x.f >= sumarDias(is, -7 * k) && x.f <= sumarDias(fs, -7 * k)).reduce((t, x) => t + x.neto, 0));
       desglose.push({ nombre: `Semana ${Number(a.slice(8))}/${Number(a.slice(5, 7))} al ${Number(b.slice(8))}/${Number(b.slice(5, 7))}`, sub: a > hoyStr ? "todavía no llegó" : "", a: fi.reduce((t, x) => t + x.neto, 0), b: prom(h), pedidos: fi.length });
       ini = sumarDias(fs, 1);
     }
@@ -205,7 +215,7 @@ export async function reporteClientes(modo: Modo, ref: string) {
   const nuevosResumen = { cantidad: nuevos.length, neto: nuevos.reduce((t, n) => t + n.neto, 0), pauta: nuevos.filter((n) => n.pauta).length, netoPauta: nuevos.filter((n) => n.pauta).reduce((t, n) => t + n.neto, 0), antesCantidad: nuevosAntes.length, antesNeto: nuevosAntes.reduce((t, id) => t + (PQ.get(id)?.neto ?? 0), 0), altas: altas.length, altasPauta: altas.filter((a) => a.pauta).length, altasSinCompra: altas.filter((a) => !P.has(a.id)).length };
 
   return {
-    modo, ref, hoy: hoyStr, base, enCurso, K, nProm, rangos, A, Q, prom4, posicion, total: ts.length,
+    modo, ref, hoy: hoyStr, base, enCurso, K, nProm, hayAnterior, desdeSistema, rangos, A, Q, prom4, posicion, total: 1 + nValidos,
     concentracion, dejaron, volvieron, menos: menosTodos, mas: masTodos, parejos, minDif,
     puente, desglose, fallas, nuevos, nuevosResumen,
   };

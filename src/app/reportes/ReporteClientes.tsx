@@ -33,6 +33,9 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
   const ref = normalizarRef(modo, sp.ref);
   const r = await reporteClientes(modo, ref);
   const { A, Q, prom4, concentracion: c, nuevosResumen: n } = r;
+  const hay = r.hayAnterior;
+  const sinDato = "—";
+  const queMeses = r.nProm === 1 ? (modo === "semana" ? "la semana anterior completa" : "el mes anterior completo") : `${modo === "semana" ? "las" : "los"} ${r.nProm} ${modo === "semana" ? "semanas" : "meses"} anteriores completos`;
   const unidad = modo === "semana" ? "semana" : "mes";
   const este = modo === "semana" ? "esta semana" : "este mes";
   const el = modo === "semana" ? "la" : "el";
@@ -55,10 +58,10 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
   const peorDia = [...r.desglose].sort((x, y) => x.a - x.b - (y.a - y.b))[0];
 
   const kpi = [
-    { t: "Facturación", v: millones(A.neto), a: A.neto, b: Q.neto, p: millones(Q.neto) },
-    { t: "Entregas", v: num(A.pedidos), a: A.pedidos, b: Q.pedidos, p: num(Q.pedidos) },
-    { t: "Clientes que pidieron", v: num(A.clientes), a: A.clientes, b: Q.clientes, p: num(Q.clientes) },
-    { t: "Unidades", v: num(A.uni), a: A.uni, b: Q.uni, p: num(Q.uni) },
+    { t: "Facturación", v: millones(A.neto), a: A.neto, b: Q.neto, p: hay ? millones(Q.neto) : sinDato },
+    { t: "Entregas", v: num(A.pedidos), a: A.pedidos, b: Q.pedidos, p: hay ? num(Q.pedidos) : sinDato },
+    { t: "Clientes que pidieron", v: num(A.clientes), a: A.clientes, b: Q.clientes, p: hay ? num(Q.clientes) : sinDato },
+    { t: "Unidades", v: num(A.uni), a: A.uni, b: Q.uni, p: hay ? num(Q.uni) : sinDato },
   ];
   const cuadro: { t: string; ayuda: string; a: number; q: number; p: number; f: (v: number) => string }[] = [
     { t: "Facturación", ayuda: "pedidos con día asignado", a: A.neto, q: Q.neto, p: prom4.neto, f: pesos },
@@ -96,9 +99,10 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
           <p className="mt-1 text-[44px] font-semibold leading-[1.05]" style={{ color: colorV, fontFamily: LORA }}>{veredicto}</p>
           <p className="mt-3 max-w-[160mm] text-[14px] leading-snug" style={{ fontFamily: LORA }}>
             Los pedidos {el === "la" ? "de la" : "del"} {unidad} suman <b>{pesos(A.neto)}</b> en {num(A.pedidos)} entregas
-            {vsProm !== null && <>: <b style={{ color: vsProm >= 0 ? VERDE : ROJO }}>{vsProm >= 0 ? "+" : "−"}{pct(Math.abs(vsProm))}</b> contra el promedio de {el === "la" ? "las" : "los"} {r.nProm} {modo === "semana" ? "semanas" : "meses"} anteriores</>}
+            {vsProm !== null && <>: <b style={{ color: vsProm >= 0 ? VERDE : ROJO }}>{vsProm >= 0 ? "+" : "−"}{pct(Math.abs(vsProm))}</b> contra el promedio de {queMeses}</>}
             {vsPrev !== null && <> y <b style={{ color: vsPrev >= 0 ? VERDE : ROJO }}>{vsPrev >= 0 ? "+" : "−"}{pct(Math.abs(vsPrev))}</b> contra {el} {unidad} anterior</>}. Entre {el === "la" ? "las" : "los"} últimas {r.total} {modo === "semana" ? "semanas" : "meses"}, {r.posicion === 1 ? `fue ${el} mejor` : `quedó en el puesto ${r.posicion}`}.
           </p>
+{(!hay || r.nProm < (modo === "semana" ? 4 : 3)) && <p className="mt-3 max-w-[160mm] rounded px-3 py-1.5 text-[11px]" style={{ background: CREMA, border: `1px solid ${LINEA}` }}>{hay ? <>Se compara contra {queMeses}: el sistema se empezó a usar el {larga(r.desdeSistema)}, y {modo === "semana" ? "las semanas" : "los meses"} anteriores a esa fecha quedaron incompletos, así que no se usan.</> : <>Todavía no hay {modo === "semana" ? "una semana anterior completa" : "un mes anterior completo"} para comparar (el sistema se empezó a usar el {larga(r.desdeSistema)}). Las comparaciones aparecen cuando haya uno.</>}</p>}
           {r.enCurso && <p className="mt-3 inline-block max-w-[160mm] rounded px-3 py-1.5 text-[11px]" style={{ background: "#fdf8e3", border: "1px solid #ecd98a", color: "#6f5a05" }}>{el === "la" ? "La" : "El"} {unidad} todavía no terminó y se sigue armando: se compara todo lo que ya tiene día asignado contra {el === "la" ? "las" : "los"} anteriores completos. Si faltan pedidos por cargar o asignar, va a verse más flojo de lo que termina siendo.</p>}
 
           <div className="mt-8 grid grid-cols-4 border-y" style={{ borderColor: LINEA }}>
@@ -163,14 +167,14 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
         </Seccion>
 
         {/* ── 02 DEJARON / VOLVIERON ── */}
-        <Seccion id="dejaron" n="02" kicker="Quién dejó de pedir y quién volvió" titulo="Clientes que dejaron de pedir y clientes que volvieron" bajada={`Comparación de ${nomPeriodo.toLowerCase()} con los ${r.nProm} ${modo === "semana" ? "semanas" : "meses"} anteriores.`}>
+        <Seccion id="dejaron" n="02" kicker="Quién dejó de pedir y quién volvió" titulo="Clientes que dejaron de pedir y clientes que volvieron" bajada={`Comparación de ${nomPeriodo.toLowerCase()} con ${queMeses}.`}>
           <Lectura
-            pasa={<><b>{r.dejaron.length}</b> clientes pidieron en {el === "la" ? "las" : "los"} últimos {r.nProm} {modo === "semana" ? "semanas" : "meses"} y {este} no pidieron nada. De ellos, <b>{fuera.length}</b> ya están fuera de su ritmo habitual{fuera.length ? <> (≈ {millones(plataFuera)} que suelen comprar por {unidad})</> : null}. Por el otro lado, <b>{r.volvieron.length}</b> clientes volvieron a pedir después de una pausa.</>}
+            pasa={<><b>{r.dejaron.length}</b> clientes pidieron en {queMeses} y {este} no pidieron nada. De ellos, <b>{fuera.length}</b> ya están fuera de su ritmo habitual{fuera.length ? <> (≈ {millones(plataFuera)} que suelen comprar por {unidad})</> : null}. Por el otro lado, <b>{r.volvieron.length}</b> clientes volvieron a pedir después de una pausa.</>}
             importa={<>No todo el que no pidió se fue: un cliente que pide cada 15 días no “dejó” de pedir por faltar una semana. Por eso cada uno se compara con su <b>propio ritmo</b>. Los que están “fuera de ritmo” son los que justifican un llamado; los que volvieron muestran que las pausas también se revierten.</>}
             hacer={<>{fuera.length ? <>Llamar primero a los de la lista “fuera de ritmo”, empezando por los de más plata ({fuera.slice(0, 3).map((d) => d.nombre).join(", ")}). </> : null}Preguntar qué pasó antes de ofrecer algo, y agradecer a los que volvieron.</>}
           />
           <Nota titulo="Cómo se mide">
-            <b>Dejaron de pedir:</b> compraron en al menos un {unidad} de los {r.nProm} anteriores, no compraron {este}, no tienen un pedido en camino y siguen activos. <b>Fuera de ritmo:</b> llevan más de 1,5 veces su intervalo habitual sin pedir (el intervalo es la mediana de días entre sus entregas); si no hay historia suficiente, más de {modo === "semana" ? "14" : "30"} días. <b>Volvieron:</b> compraron {este}, no habían comprado en los 2 {modo === "semana" ? "semanas" : "meses"} anteriores y tenían entregas más viejas (no son nuevos).
+            <b>Dejaron de pedir:</b> compraron en al menos un {unidad} de {queMeses}, no compraron {este}, no tienen un pedido en camino y siguen activos. <b>Fuera de ritmo:</b> llevan más de 1,5 veces su intervalo habitual sin pedir (el intervalo es la mediana de días entre sus entregas); si no hay historia suficiente, más de {modo === "semana" ? "14" : "30"} días. <b>Volvieron:</b> compraron {este}, no habían comprado en los 2 {modo === "semana" ? "semanas" : "meses"} anteriores y tenían entregas más viejas (no son nuevos).
           </Nota>
           <SubTitulo>Dejaron de pedir ({r.dejaron.length})</SubTitulo>
           <div className="grid gap-2 border-b-2 px-1 pb-1 text-[8.5px] font-bold uppercase tracking-[0.12em]" style={{ gridTemplateColumns: "2fr 1.1fr 1.1fr 1.1fr 1fr", color: GRIS, borderColor: TINTA }}>
@@ -202,7 +206,7 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
             hacer={<>Llamar a los de “piden menos” de mayor diferencia y preguntar si les cuesta vender o si compran a otro. Con los de “piden más”, aprovechar para ofrecerles productos nuevos o sostener el abastecimiento.</>}
           />
           <Nota titulo="Cómo se mide">
-            Se compara lo que el cliente compró {este} con <b>lo que suele comprar cuando compra</b>: el promedio de los {r.nProm} {modo === "semana" ? "semanas" : "meses"} anteriores en los que sí pidió (no se cuentan los períodos en que no pidió, para no confundir con los que dejaron de pedir). <b>Piden menos</b> = 20% o más por debajo de lo habitual y una diferencia de al menos {pesos(r.minDif)}. <b>Piden más</b> = 20% o más por encima, con la misma diferencia mínima. Los clientes nuevos y los que volvieron no entran acá.
+            Se compara lo que el cliente compró {este} con <b>lo que suele comprar cuando compra</b>: el promedio de {queMeses} en los que sí pidió (no se cuentan los períodos en que no pidió, para no confundir con los que dejaron de pedir). <b>Piden menos</b> = 20% o más por debajo de lo habitual y una diferencia de al menos {pesos(r.minDif)}. <b>Piden más</b> = 20% o más por encima, con la misma diferencia mínima. Los clientes nuevos y los que volvieron no entran acá.
           </Nota>
           {([["Piden menos", r.menos, ROJO], ["Piden más", r.mas, VERDE]] as const).map(([t, lista, col]) => (
             <div key={t}>
@@ -229,10 +233,11 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
         {/* ── 04 POR QUÉ ── */}
         <Seccion id="porque" n="04" kicker="Qué pasó" titulo={`Por qué ${el} ${unidad} fue ${mala ? "mala" : buena ? "buena" : "así"}`} bajada={`${nomPeriodo}: se explica la diferencia de facturación contra ${el} ${unidad} anterior, cliente por cliente.`}>
           <Lectura
-            pasa={<>Los pedidos suman <b>{pesos(A.neto)}</b>, {vsProm !== null ? <>{pct(Math.abs(vsProm))} {vsProm >= 0 ? "por encima" : "por debajo"} del promedio de {el === "la" ? "las" : "los"} {r.nProm} anteriores</> : "sin promedio para comparar"}{vsPrev !== null ? <> y {pct(Math.abs(vsPrev))} {vsPrev >= 0 ? "más" : "menos"} que {el} {unidad} anterior ({pesos(Math.abs(A.neto - Q.neto))} {A.neto >= Q.neto ? "más" : "menos"})</> : null}.{peor && peor.monto < 0 ? <> Lo que más restó fue <b>{peor.titulo.toLowerCase()}</b> ({millones(peor.monto)}{peor.clientes ? `, ${peor.clientes} clientes` : ""}).</> : null}{mejor && mejor.monto > 0 ? <> Lo que más sumó fue <b>{mejor.titulo.toLowerCase()}</b> (+{millones(mejor.monto)}).</> : null}{peorDia && peorDia.a - peorDia.b < 0 ? <> El tramo más flojo fue <b>{peorDia.nombre}</b> ({millones(peorDia.a - peorDia.b)} bajo lo normal).</> : null}</>}
+            pasa={<>Los pedidos suman <b>{pesos(A.neto)}</b>, {vsProm !== null ? <>{pct(Math.abs(vsProm))} {vsProm >= 0 ? "por encima" : "por debajo"} del promedio de {queMeses}</> : "sin promedio para comparar"}{vsPrev !== null ? <> y {pct(Math.abs(vsPrev))} {vsPrev >= 0 ? "más" : "menos"} que {el} {unidad} anterior ({pesos(Math.abs(A.neto - Q.neto))} {A.neto >= Q.neto ? "más" : "menos"})</> : null}.{peor && peor.monto < 0 ? <> Lo que más restó fue <b>{peor.titulo.toLowerCase()}</b> ({millones(peor.monto)}{peor.clientes ? `, ${peor.clientes} clientes` : ""}).</> : null}{mejor && mejor.monto > 0 ? <> Lo que más sumó fue <b>{mejor.titulo.toLowerCase()}</b> (+{millones(mejor.monto)}).</> : null}{peorDia && peorDia.a - peorDia.b < 0 ? <> El tramo más flojo fue <b>{peorDia.nombre}</b> ({millones(peorDia.a - peorDia.b)} bajo lo normal).</> : null}</>}
             importa={<>Una caída puede venir de tres lugares muy distintos: clientes que se fueron o se atrasaron (se arregla llamando), clientes que piden menos (se arregla entendiendo por qué) o problemas propios, como entregas que fallaron (se arregla en la operación). La tabla de abajo separa cada uno y suma exactamente la diferencia.</>}
             hacer={<>{mala ? "Empezar por el renglón que más restó y ver su detalle en las hojas 02 y 03; revisar después las entregas fallidas." : "Sostener lo que funcionó y mirar igual las hojas 02 y 03: una buena semana puede esconder clientes que se enfrían."}</>}
           />
+          {hay ? (<>
           <div className="mb-3 flex items-end justify-between px-4 py-3" style={{ background: "#FBF8F1", border: `1px solid ${LINEA}` }}>
             <div><p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: GRIS }}>{el === "la" ? "Semana" : "Mes"} anterior</p><p className="text-[20px] font-semibold tabular-nums" style={{ fontFamily: LORA }}>{pesos(Q.neto)}</p></div>
             <p className="pb-1 text-[16px]" style={{ color: GRIS }}>→</p>
@@ -252,8 +257,10 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
             <span>Diferencia total</span><span /><span /><span className="text-right tabular-nums" style={{ color: A.neto - Q.neto < 0 ? ROJO : VERDE }}>{A.neto - Q.neto > 0 ? "+" : ""}{pesos(A.neto - Q.neto)}</span>
           </div>
 
+          </>) : <Nota titulo="Todavía no se puede explicar la diferencia">No hay {modo === "semana" ? "una semana anterior completa" : "un mes anterior completo"} contra el cual comparar, así que no se puede separar qué clientes sumaron o restaron. Aparece apenas haya uno.</Nota>}
+
           <SubTitulo>Los números clave contra {el} {unidad} anterior y el promedio</SubTitulo>
-          <Tabla cols="1.8fr 1fr 1fr 0.8fr 1fr 0.8fr" cabecera={["", este[0].toUpperCase() + este.slice(1), "Anterior", "Cambio", `Prom. ${r.nProm}`, "Cambio"]}
+          <Tabla cols="1.8fr 1fr 1fr 0.8fr 1fr 0.8fr" cabecera={["", este[0].toUpperCase() + este.slice(1), "Anterior", "Cambio", hay ? `Prom. ${r.nProm}` : "Prom.", "Cambio"]}
             filas={cuadro.map((k) => [<>{k.t} <span className="font-normal text-[9px]" style={{ color: GRIS }}>· {k.ayuda}</span></>, <b key="a">{k.f(k.a)}</b>, k.f(k.q), <Var key="v1" a={k.a} b={k.q} />, k.f(k.p), <Var key="v2" a={k.a} b={k.p} />])} />
 
           <SubTitulo>{modo === "semana" ? "Día por día, contra el mismo día de las 4 semanas anteriores" : "Semana por semana, contra el promedio de las 4 semanas anteriores"}</SubTitulo>
