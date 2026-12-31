@@ -8,7 +8,7 @@ import { exigirOficina } from "@/lib/session";
 import { enlaceWhatsApp } from "@/lib/telefonos";
 import { NombreDelPdf } from "../../cuentas/[id]/estado/NombreDelPdf";
 import { BarraImpresion } from "../../pedidos/remito/BarraImpresion";
-import { INTER, LORA, Lectura, Accion, Barras, Divergente, Etiquetas, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, larga, millones, num, pesos, variacion } from "../ui";
+import { INTER, LORA, Lectura, Accion, Divergente, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, larga, millones, num, pesos, variacion } from "../ui";
 
 export function generateMetadata() {
   const [a, m, d] = hoy().split("-");
@@ -146,16 +146,12 @@ export default async function ReportePeriodo({ searchParams }: { searchParams: P
             hacer={<>{baja ? "Revisar qué tramo cayó y ver, en la hoja siguiente, qué clientes no pidieron." : "Sostener el ritmo: mirar en la hoja siguiente qué clientes se movieron para no perder los que se atrasan."}</>}
           />
           <Divergente filas={r.desglose.map((d) => ({ nombre: d.nombre, sub: `${d.sub ? d.sub + " · " : ""}${d.pedidos} entregas · ${num(d.uni)} u.`, delta: d.a - d.b, derecha: <><b>{millones(d.a)}</b> <span style={{ color: GRIS }}>vs {millones(d.b)}</span> <Var a={d.a} b={d.b} /></> }))} />
-          <p className="mt-1 text-[9.5px]" style={{ color: GRIS }}>La barra muestra cuánto más (verde) o menos (rojo) se facturó que el promedio de referencia.</p>
+          <p className="mt-1 text-[9.5px]" style={{ color: GRIS }}>“Efecto” es la diferencia contra el promedio de referencia: en verde se facturó más, en rojo menos.</p>
 
           <SubTitulo>{modo === "semana" ? "Las últimas 13 semanas" : "Los últimos 7 meses"}</SubTitulo>
-          <p className="mb-1 text-[10px] font-bold">Facturación</p>
-          <Barras items={r.serie.map((s) => ({ label: s.r.ini, valor: s.t.neto, enCurso: s.r.enCurso }))} fmt={(n) => (n >= 1_000_000 ? `${num(n / 1_000_000, 1)}M` : `${Math.round(n / 1000)}k`)} promedio={promK.neto} />
-          <Etiquetas items={r.serie.map((s) => ({ clave: s.r.ini, texto: s.r.etiqueta, enCurso: s.r.enCurso }))} />
-          <p className="mb-1 mt-4 text-[10px] font-bold">Clientes que pidieron</p>
-          <Barras items={r.serie.map((s) => ({ label: s.r.ini, valor: s.t.clientes, enCurso: s.r.enCurso }))} fmt={(n) => num(n)} promedio={promK.clientes} />
-          <Etiquetas items={r.serie.map((s) => ({ clave: s.r.ini, texto: s.r.etiqueta, enCurso: s.r.enCurso }))} />
-          <p className="mt-1 text-[9px] italic" style={{ color: GRIS }}>Barra punteada = período en curso (incompleto). Línea roja = promedio de los períodos anteriores.</p>
+          <Tabla cols="1.4fr 1.2fr 0.9fr 0.9fr 1.1fr" cabecera={["Período", "Facturación", "Clientes", "Entregas", "Contra promedio"]}
+            filas={r.serie.map((s) => [`${s.r.etiqueta}${s.r.enCurso ? " (en curso)" : ""}`, pesos(s.t.neto), num(s.t.clientes), num(s.t.pedidos), s.r.enCurso ? "incompleto" : <Var key="v" a={s.t.neto} b={promK.neto} />])} />
+          <p className="mt-1 text-[9.5px]" style={{ color: GRIS }}>“Contra promedio” compara cada período completo con el promedio de los últimos {r.K} ({pesos(promK.neto)}). El período en curso no se compara porque todavía no terminó.</p>
         </Seccion>
 
         <Seccion id="clientes" n="02" kicker="Clientes" titulo={`Quién faltó y quién se movió esta ${unidad}`} bajada={`Se compara a cada cliente contra su costumbre: lo que pidió en promedio en las ${r.nProm4} ${unidad === "semana" ? "semanas" : "meses"} anteriores. Pidieron ${num(c.pidieron)} clientes (antes ${num(c.pidieronPrev)}, promedio ${num(c.pidieronProm, 1)}).`} corte>

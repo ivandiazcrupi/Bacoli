@@ -7,7 +7,7 @@ import { exigirOficina } from "@/lib/session";
 import { enlaceWhatsApp } from "@/lib/telefonos";
 import { NombreDelPdf } from "../../cuentas/[id]/estado/NombreDelPdf";
 import { BarraImpresion } from "../../pedidos/remito/BarraImpresion";
-import { INTER, LORA, Lectura, Accion, Barras, CREMA, Divergente, Etiquetas, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, corta, larga, millones, num, pesos, variacion } from "../ui";
+import { INTER, LORA, Lectura, Accion, CREMA, Divergente, GRIS, LINEA, PAPEL, ROJO, Seccion, SubTitulo, Tabla, TINTA, VERDE, Var, corta, larga, millones, num, pesos, variacion } from "../ui";
 
 const OPCIONES = [4, 8, 12];
 
@@ -17,6 +17,12 @@ export function generateMetadata() {
   return { title: `REPORTE-COMERCIAL-${d}${m}${a}` };
 }
 
+const explicaFactor = (m: Factor) => {
+  if (m.peso === null || m.a === m.b) return "sin cambio";
+  const baja = m.a < m.b;
+  if (m.peso < 0) return baja ? "subió otro factor que lo compensó" : "bajó otro factor, esto compensó";
+  return m.peso >= 50 ? (baja ? "causa principal de la baja" : "causa principal de la suba") : m.peso >= 20 ? (baja ? "aporta a la baja" : "aporta a la suba") : "efecto menor";
+};
 const fmtFactor = (f: Factor, v: number) => (f.fmt === "pesos" ? pesos(v) : f.fmt === "dec" ? num(v, 1) : num(v));
 
 function Llamar({ titulo, color, total, lista, enJuego, guion, pregunta }: { titulo: string; color: string; total: number; lista: LlamadoCliente[]; enJuego: number; guion: string; pregunta: string }) {
@@ -183,7 +189,7 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
           <SubTitulo>El motor de ventas</SubTitulo>
           <p className="mb-2 max-w-[150mm] text-[10.5px] leading-snug" style={{ color: GRIS }}>La facturación a mayoristas es: clientes que piden × entregas por cliente × ticket por entrega. Si cae, uno de los tres bajó. La última columna dice cuánto del cambio explica cada uno.</p>
           <div className="grid gap-2 border-b-2 px-1 pb-1 text-[8.5px] font-bold uppercase tracking-[0.12em]" style={{ gridTemplateColumns: "2.2fr 1fr 1fr 0.9fr 1.3fr", color: GRIS, borderColor: TINTA }}>
-            <span>Factor</span><span className="text-right">Antes</span><span className="text-right">Ahora</span><span className="text-right">Cambio</span><span className="text-right">Explica</span>
+            <span>Factor</span><span className="text-right">Antes</span><span className="text-right">Ahora</span><span className="text-right">Cambio</span><span className="text-right">Qué significa</span>
           </div>
           {r.motor.map((m) => (
             <div key={m.titulo} className={`grid items-center gap-2 border-b px-1 py-1.5 ${m.sub ? "pl-4" : ""}`} style={{ gridTemplateColumns: "2.2fr 1fr 1fr 0.9fr 1.3fr", borderColor: LINEA }}>
@@ -191,7 +197,7 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
               <span className="text-right tabular-nums">{fmtFactor(m, m.b)}</span>
               <span className="text-right font-bold tabular-nums">{fmtFactor(m, m.a)}</span>
               <span className="text-right"><Var a={m.a} b={m.b} /></span>
-              <span className="text-right text-[10px] tabular-nums" style={{ color: m.peso === null ? GRIS : m.peso > 0 ? TINTA : VERDE }}>{m.peso === null ? "—" : m.peso > 0 ? `${num(Math.min(m.peso, 999))}% del cambio` : `compensó ${num(Math.abs(Math.max(m.peso, -999)))}%`}</span>
+              <span className="text-right text-[10px] leading-tight" style={{ color: GRIS }}>{explicaFactor(m)}</span>
             </div>
           ))}
           <Accion titulo="Cómo leerlo">
@@ -230,13 +236,9 @@ export default async function ReporteComercial({ searchParams }: { searchParams:
           </div>
 
           <SubTitulo>Semana por semana (últimas 12 y la actual)</SubTitulo>
-          <p className="mb-1 text-[10px] font-bold">Facturación</p>
-          <Barras items={r.serie.map((s) => ({ label: s.inicio, valor: s.t.neto, enCurso: s.enCurso }))} fmt={(n) => (n >= 1_000_000 ? `${num(n / 1_000_000, 1)}M` : `${Math.round(n / 1000)}k`)} promedio={r.promedioSemanal} />
-          <Etiquetas items={r.serie.map((s) => ({ clave: s.inicio, texto: corta(s.inicio), enCurso: s.enCurso }))} />
-          <p className="mb-1 mt-4 text-[10px] font-bold">Clientes mayoristas que recibieron</p>
-          <Barras items={r.serie.map((s) => ({ label: s.inicio, valor: s.t.clientes, enCurso: s.enCurso }))} fmt={(n) => num(n)} />
-          <Etiquetas items={r.serie.map((s) => ({ clave: s.inicio, texto: corta(s.inicio), enCurso: s.enCurso }))} />
-          <p className="mt-1 text-[9px] italic" style={{ color: GRIS }}>El número de abajo es el martes en que empieza cada semana. Barra punteada = semana en curso (incompleta). Línea roja = promedio de las semanas completas.</p>
+          <Tabla cols="1.3fr 1.2fr 1fr 1fr 1fr" cabecera={["Semana (martes a lunes)", "Facturación", "Clientes", "Entregas", "Contra promedio"]}
+            filas={r.serie.map((s) => [`${corta(s.inicio)} al ${corta(s.fin)}${s.enCurso ? " (en curso)" : ""}`, pesos(s.t.neto), num(s.t.clientes), num(s.t.pedidos), s.enCurso ? "incompleta" : <Var key="v" a={s.t.neto} b={r.promedioSemanal} />])} />
+          <p className="mt-1 text-[9.5px]" style={{ color: GRIS }}>“Contra promedio” compara cada semana completa con el promedio semanal ({pesos(r.promedioSemanal)}). La semana en curso no se compara porque todavía no terminó.</p>
         </Seccion>
 
         {/* ── QUÉ SE ESCAPA ── */}

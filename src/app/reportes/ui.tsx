@@ -69,18 +69,17 @@ export function Accion({ titulo, children }: { titulo: string; children: ReactNo
   );
 }
 
-// Barras que salen del centro: verde hacia la derecha (suma), rojo hacia la izquierda (resta).
+// Lista explicada, sin gráficos: cada fila dice qué es, el detalle en palabras y cuánto sumó o restó.
 export function Divergente({ filas }: { filas: { nombre: string; sub?: string; delta: number; derecha: ReactNode }[] }) {
-  const max = Math.max(1, ...filas.map((f) => Math.abs(f.delta)));
   return (
     <div>
+      <div className="grid gap-3 border-b-2 px-1 pb-1 text-[8.5px] font-bold uppercase tracking-[0.12em]" style={{ gridTemplateColumns: "1.6fr 2.4fr 1.3fr", color: GRIS, borderColor: TINTA }}>
+        <span>Concepto</span><span>Qué significa</span><span className="text-right">Efecto</span>
+      </div>
       {filas.map((f) => (
-        <div key={f.nombre} className="grid break-inside-avoid items-center gap-3 border-b py-1.5" style={{ gridTemplateColumns: "1.5fr 2.3fr 1.2fr", borderColor: LINEA }}>
-          <div className="min-w-0"><p className="truncate font-semibold">{f.nombre}</p>{f.sub && <p className="truncate text-[9.5px]" style={{ color: GRIS }}>{f.sub}</p>}</div>
-          <div className="relative h-4">
-            <div className="absolute inset-y-0 left-1/2 w-px" style={{ background: "#c9c5b6" }} />
-            <div className="absolute top-[3px] h-[10px] rounded-sm" style={{ background: f.delta < 0 ? ROJO : VERDE, [f.delta < 0 ? "right" : "left"]: "50%", width: `${(Math.abs(f.delta) / max) * 50}%`, minWidth: f.delta === 0 ? 0 : 2 }} />
-          </div>
+        <div key={f.nombre} className="grid break-inside-avoid items-center gap-3 border-b px-1 py-2" style={{ gridTemplateColumns: "1.6fr 2.4fr 1.3fr", borderColor: LINEA }}>
+          <p className="font-semibold">{f.nombre}</p>
+          <p className="text-[10px] leading-snug" style={{ color: GRIS }}>{f.sub ?? ""}</p>
           <div className="text-right tabular-nums">{f.derecha}</div>
         </div>
       ))}
