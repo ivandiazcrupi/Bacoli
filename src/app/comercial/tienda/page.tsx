@@ -152,6 +152,14 @@ export default async function Tienda({ searchParams }: { searchParams: Promise<{
   const nav = "flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold hover:border-stone-600";
   const navOff = "flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-sm font-semibold text-stone-300";
   const celda = "px-3 py-1.5 text-center tabular-nums";
+  // Saltar de mes manteniendo el mismo número de día (si el mes no llega a ese día, el último; nunca después de hoy).
+  const mismoDiaEn = (m: string) => {
+    const ultimo = Number(sumarDias(`${mesSiguiente(m)}-01`, -1).slice(8));
+    const f = `${m}-${String(Math.min(Number(dia.slice(8)), ultimo)).padStart(2, "0")}`;
+    return f > fechaHoy ? fechaHoy : f;
+  };
+  const mesDelDia = dia.slice(0, 7);
+  const hayMesSiguiente = mesSiguiente(mesDelDia) <= fechaHoy.slice(0, 7);
   const href = (d: string, m?: string) => `/comercial/tienda?dia=${d}${m ? `&mes=${m}` : ""}`;
   const hrefProd = (c: boolean, todos: boolean) => `/comercial/tienda?dia=${dia}&mes=${mes}${c ? "&combos=desarmados" : ""}${todos ? "&todos=1" : ""}&abrir=1`;
 
@@ -172,9 +180,11 @@ export default async function Tienda({ searchParams }: { searchParams: Promise<{
 
         {/* El día que se está mirando: ← día anterior · fecha · día siguiente → */}
         <nav className="flex flex-wrap items-center justify-center gap-2" aria-label="Día">
+          <Link href={href(mismoDiaEn(mesAnterior(mesDelDia)))} className={nav} aria-label="Mes anterior">« Mes anterior</Link>
           <Link href={href(sumarDias(dia, -1))} className={nav} aria-label="Día anterior">← Día anterior</Link>
           <span className="min-w-64 rounded-md border border-stone-800 bg-stone-800 px-4 py-2 text-center text-sm font-bold uppercase tracking-wide text-white">{fechaLarga(dia)}{esHoy && " · hoy"}</span>
           {esHoy ? <span className={navOff} aria-hidden>Día siguiente →</span> : <Link href={href(sumarDias(dia, 1))} className={nav} aria-label="Día siguiente">Día siguiente →</Link>}
+          {hayMesSiguiente ? <Link href={href(mismoDiaEn(mesSiguiente(mesDelDia)))} className={nav} aria-label="Mes siguiente">Mes siguiente »</Link> : <span className={navOff} aria-hidden>Mes siguiente »</span>}
           {!esHoy && <Link href="/comercial/tienda" className={nav}>Ir a hoy</Link>}
         </nav>
 
