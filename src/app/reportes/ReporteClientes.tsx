@@ -61,8 +61,8 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
     { t: "Unidades", v: num(A.uni), a: A.uni, b: Q.uni, p: num(Q.uni) },
   ];
   const cuadro: { t: string; ayuda: string; a: number; q: number; p: number; f: (v: number) => string }[] = [
-    { t: "Facturación", ayuda: "importe final entregado", a: A.neto, q: Q.neto, p: prom4.neto, f: pesos },
-    { t: "Entregas", ayuda: "pedidos entregados", a: A.pedidos, q: Q.pedidos, p: prom4.pedidos, f: (v) => num(v, 1) },
+    { t: "Facturación", ayuda: "pedidos con día asignado", a: A.neto, q: Q.neto, p: prom4.neto, f: pesos },
+    { t: "Entregas", ayuda: "pedidos con día asignado", a: A.pedidos, q: Q.pedidos, p: prom4.pedidos, f: (v) => num(v, 1) },
     { t: "Clientes que pidieron", ayuda: "mayoristas distintos", a: A.clientes, q: Q.clientes, p: prom4.clientes, f: (v) => num(v, 1) },
     { t: "Ticket por entrega", ayuda: "pesos por entrega", a: A.ticket, q: Q.ticket, p: prom4.ticket, f: pesos },
     { t: "Unidades", ayuda: "pizzas y focaccias", a: A.uni, q: Q.uni, p: prom4.uni, f: (v) => num(v, 0) },
@@ -95,11 +95,11 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
           <p className="mt-8 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: GRIS }}>{nomPeriodo}{r.enCurso ? " · en curso" : ""}</p>
           <p className="mt-1 text-[44px] font-semibold leading-[1.05]" style={{ color: colorV, fontFamily: LORA }}>{veredicto}</p>
           <p className="mt-3 max-w-[160mm] text-[14px] leading-snug" style={{ fontFamily: LORA }}>
-            Se facturaron <b>{pesos(A.neto)}</b> en {num(A.pedidos)} entregas
+            Los pedidos {el === "la" ? "de la" : "del"} {unidad} suman <b>{pesos(A.neto)}</b> en {num(A.pedidos)} entregas
             {vsProm !== null && <>: <b style={{ color: vsProm >= 0 ? VERDE : ROJO }}>{vsProm >= 0 ? "+" : "−"}{pct(Math.abs(vsProm))}</b> contra el promedio de {el === "la" ? "las" : "los"} {r.nProm} {modo === "semana" ? "semanas" : "meses"} anteriores</>}
             {vsPrev !== null && <> y <b style={{ color: vsPrev >= 0 ? VERDE : ROJO }}>{vsPrev >= 0 ? "+" : "−"}{pct(Math.abs(vsPrev))}</b> contra {el} {unidad} anterior</>}. Entre {el === "la" ? "las" : "los"} últimas {r.total} {modo === "semana" ? "semanas" : "meses"}, {r.posicion === 1 ? `fue ${el} mejor` : `quedó en el puesto ${r.posicion}`}.
           </p>
-          {r.enCurso && <p className="mt-3 inline-block rounded px-3 py-1.5 text-[11px]" style={{ background: "#fdf8e3", border: "1px solid #ecd98a", color: "#6f5a05" }}>{el === "la" ? "La" : "El"} {unidad} todavía no terminó: {el === "la" ? "las" : "los"} anteriores se cuentan <b>hasta el mismo día</b> para comparar parejo.</p>}
+          {r.enCurso && <p className="mt-3 inline-block max-w-[160mm] rounded px-3 py-1.5 text-[11px]" style={{ background: "#fdf8e3", border: "1px solid #ecd98a", color: "#6f5a05" }}>{el === "la" ? "La" : "El"} {unidad} todavía no terminó y se sigue armando: se compara todo lo que ya tiene día asignado contra {el === "la" ? "las" : "los"} anteriores completos. Si faltan pedidos por cargar o asignar, va a verse más flojo de lo que termina siendo.</p>}
 
           <div className="mt-8 grid grid-cols-4 border-y" style={{ borderColor: LINEA }}>
             {kpi.map((k, i) => (
@@ -127,7 +127,7 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
               </div>
             ))}
           </div>
-          <p className="mt-6 text-[9.5px] leading-snug" style={{ color: GRIS }}>La semana de BACOLI va de martes a lunes. Solo cuenta lo entregado. Facturación = importe final de cada pedido (con IVA en los de factura). Cada hoja explica cómo se mide lo que muestra.</p>
+          <p className="mt-6 text-[9.5px] leading-snug" style={{ color: GRIS }}>La semana de BACOLI va de martes a lunes. Cuenta lo mismo que la pestaña SEMANA de Pedidos: todos los pedidos con día asignado (los entregados a su valor real y los por entregar a lo pedido), sin cancelados. Importe final de cada pedido (con IVA en los de factura). Cada hoja explica cómo se mide lo que muestra.</p>
         </section>
 
         {/* ── 01 CONCENTRACIÓN ── */}
@@ -137,7 +137,7 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
             importa={<>{c.top10 >= 60 ? "Con más de la mitad de la venta en diez clientes, perder a uno solo se nota en la caja: el negocio depende de pocos." : c.top10 >= 40 ? "La venta está bastante repartida, pero los clientes de arriba pesan: conviene cuidarlos de cerca." : "La venta está repartida entre muchos clientes: perder a uno no mueve la aguja."} La columna “período anterior” muestra si cada cliente pesa más o menos que antes.</>}
             hacer={<>Llamar o visitar con regularidad a los de arriba de la lista, y revisar si algún cliente grande bajó su peso: ahí está el riesgo.</>}
           />
-          <Nota titulo="Cómo se mide">Cada cliente se agrupa con todas sus sucursales. “% del total” es lo que facturó {este} dividido por la facturación total (mayoristas más tienda). “% acumulado” suma de arriba hacia abajo. Se cuenta lo entregado.</Nota>
+          <Nota titulo="Cómo se mide">Cada cliente se agrupa con todas sus sucursales. “% del total” es lo que facturó {este} dividido por la facturación total (mayoristas más tienda). “% acumulado” suma de arriba hacia abajo. Se cuenta como en la hoja SEMANA: pedidos con día asignado, entregados o por entregar.</Nota>
           <div className="grid gap-2 border-b-2 px-1 pb-1 text-[8.5px] font-bold uppercase tracking-[0.12em]" style={{ gridTemplateColumns: "0.3fr 2.4fr 1.3fr 0.9fr 0.9fr 1fr", color: GRIS, borderColor: TINTA }}>
             <span>#</span><span>Cliente (vendedor)</span><span className="text-right">Facturación</span><span className="text-right">% del total</span><span className="text-right">% acumulado</span><span className="text-right">{el === "la" ? "Semana" : "Mes"} anterior</span>
           </div>
@@ -229,7 +229,7 @@ export async function ReporteClientes({ modo, searchParams }: { modo: Modo; sear
         {/* ── 04 POR QUÉ ── */}
         <Seccion id="porque" n="04" kicker="Qué pasó" titulo={`Por qué ${el} ${unidad} fue ${mala ? "mala" : buena ? "buena" : "así"}`} bajada={`${nomPeriodo}: se explica la diferencia de facturación contra ${el} ${unidad} anterior, cliente por cliente.`}>
           <Lectura
-            pasa={<>Se facturaron <b>{pesos(A.neto)}</b>, {vsProm !== null ? <>{pct(Math.abs(vsProm))} {vsProm >= 0 ? "por encima" : "por debajo"} del promedio de {el === "la" ? "las" : "los"} {r.nProm} anteriores</> : "sin promedio para comparar"}{vsPrev !== null ? <> y {pct(Math.abs(vsPrev))} {vsPrev >= 0 ? "más" : "menos"} que {el} {unidad} anterior ({pesos(Math.abs(A.neto - Q.neto))} {A.neto >= Q.neto ? "más" : "menos"})</> : null}.{peor && peor.monto < 0 ? <> Lo que más restó fue <b>{peor.titulo.toLowerCase()}</b> ({millones(peor.monto)}{peor.clientes ? `, ${peor.clientes} clientes` : ""}).</> : null}{mejor && mejor.monto > 0 ? <> Lo que más sumó fue <b>{mejor.titulo.toLowerCase()}</b> (+{millones(mejor.monto)}).</> : null}{peorDia && peorDia.a - peorDia.b < 0 ? <> El tramo más flojo fue <b>{peorDia.nombre}</b> ({millones(peorDia.a - peorDia.b)} bajo lo normal).</> : null}</>}
+            pasa={<>Los pedidos suman <b>{pesos(A.neto)}</b>, {vsProm !== null ? <>{pct(Math.abs(vsProm))} {vsProm >= 0 ? "por encima" : "por debajo"} del promedio de {el === "la" ? "las" : "los"} {r.nProm} anteriores</> : "sin promedio para comparar"}{vsPrev !== null ? <> y {pct(Math.abs(vsPrev))} {vsPrev >= 0 ? "más" : "menos"} que {el} {unidad} anterior ({pesos(Math.abs(A.neto - Q.neto))} {A.neto >= Q.neto ? "más" : "menos"})</> : null}.{peor && peor.monto < 0 ? <> Lo que más restó fue <b>{peor.titulo.toLowerCase()}</b> ({millones(peor.monto)}{peor.clientes ? `, ${peor.clientes} clientes` : ""}).</> : null}{mejor && mejor.monto > 0 ? <> Lo que más sumó fue <b>{mejor.titulo.toLowerCase()}</b> (+{millones(mejor.monto)}).</> : null}{peorDia && peorDia.a - peorDia.b < 0 ? <> El tramo más flojo fue <b>{peorDia.nombre}</b> ({millones(peorDia.a - peorDia.b)} bajo lo normal).</> : null}</>}
             importa={<>Una caída puede venir de tres lugares muy distintos: clientes que se fueron o se atrasaron (se arregla llamando), clientes que piden menos (se arregla entendiendo por qué) o problemas propios, como entregas que fallaron (se arregla en la operación). La tabla de abajo separa cada uno y suma exactamente la diferencia.</>}
             hacer={<>{mala ? "Empezar por el renglón que más restó y ver su detalle en las hojas 02 y 03; revisar después las entregas fallidas." : "Sostener lo que funcionó y mirar igual las hojas 02 y 03: una buena semana puede esconder clientes que se enfrían."}</>}
           />

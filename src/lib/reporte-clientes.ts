@@ -7,7 +7,8 @@ import { totales, type Fila, type Totales } from "@/lib/reporte-comercial";
 // REPORTES DE CLIENTES (semana y mes): responde cinco preguntas con reglas fijas y explicadas.
 // 1) cuánto pesa cada cliente · 2) quién dejó de pedir y quién volvió · 3) quién pide menos y quién más
 // 4) por qué el período fue bueno o malo · 5) cuántos clientes nuevos entraron (y cuántos por pauta).
-// Solo cuenta lo ENTREGADO. Si el período no terminó, el anterior se corta en el mismo día para comparar parejo. Solo mira datos.
+// Cuenta lo mismo que la pestaña SEMANA de Pedidos: todos los pedidos con día de entrega en el período (entregados a su valor real y por entregar a lo pedido), sin cancelados ni cobranzas.
+// Los períodos se comparan COMPLETOS (el actual con todo lo ya asignado). Solo mira datos.
 
 export type Modo = "semana" | "mes";
 const fechaAR = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
@@ -55,15 +56,15 @@ export async function reporteClientes(modo: Modo, ref: string) {
   const nProm = modo === "semana" ? 4 : 3;
   const base = rangoDe(modo, ref, 0, null);
   const enCurso = hoyStr >= base.ini && hoyStr < base.fin;
-  const avance = enCurso ? dias(base.ini, hoyStr) : null;
+  const avance: number | null = null; // se comparan períodos completos: lo ya asignado de este contra lo que terminó de los anteriores
   const rangos = Array.from({ length: K + 1 }, (_, k) => rangoDe(modo, ref, k, avance));
   const desdeDb = new Date(`${rangos[K].ini}T00:00:00Z`);
   const iniDb = new Date(`${base.ini}T00:00:00Z`), finDb = new Date(`${sumarDias(base.fin, 1)}T00:00:00Z`);
 
   const [pedidos, primeras, ultimasAntes, pendientesDb, fallidos, cancelados, altas] = await Promise.all([
-    db.pedido.findMany({ where: { estado: "ENTREGADO", origen: { in: ["MAYORISTA", "WEB"] }, OR: [{ fechaEntrega: { gte: desdeDb } }, { fechaEntrega: null, creadoEn: { gte: desdeDb } }] }, include: { items: true } }),
-    db.pedido.groupBy({ by: ["clienteId"], where: { estado: "ENTREGADO", clienteId: { not: null }, fechaEntrega: { not: null } }, _min: { fechaEntrega: true } }),
-    db.pedido.groupBy({ by: ["clienteId"], where: { estado: "ENTREGADO", clienteId: { not: null }, fechaEntrega: { lt: iniDb } }, _max: { fechaEntrega: true } }),
+    db.pedido.findMany({ where: { estado: { not: "CANCELADO" }, origen: { in: ["MAYORISTA", "WEB"] }, OR: [{ fechaEntrega: { gte: desdeDb } }, { fechaEntrega: null, estado: "ENTREGADO", creadoEn: { gte: desdeDb } }] }, include: { items: true } }),
+    db.pedido.groupBy({ by: ["clienteId"], where: { estado: { not: "CANCELADO" }, clienteId: { not: null }, fechaEntrega: { not: null } }, _min: { fechaEntrega: true } }),
+    db.pedido.groupBy({ by: ["clienteId"], where: { estado: { not: "CANCELADO" }, clienteId: { not: null }, fechaEntrega: { lt: iniDb } }, _max: { fechaEntrega: true } }),
     db.pedido.findMany({ where: { estado: "PENDIENTE", clienteId: { not: null } }, select: { clienteId: true } }),
     db.intentoEntrega.findMany({ where: { fecha: { gte: desdeDb } }, select: { fecha: true, motivo: true } }),
     db.pedido.findMany({ where: { estado: "CANCELADO", origen: "MAYORISTA", OR: [{ fechaEntrega: { gte: desdeDb } }, { fechaEntrega: null, creadoEn: { gte: desdeDb } }] }, select: { fechaEntrega: true, creadoEn: true } }),
@@ -81,7 +82,7 @@ export async function reporteClientes(modo: Modo, ref: string) {
 
   const filas: Fila[] = pedidos.map((p) => {
     const s = unidadesPorSabor(p.items), foc = focacciasDe(p.items);
-    return { f: p.fechaEntrega ? dia(p.fechaEntrega) : fechaAR(p.creadoEn), web: p.origen === "WEB", clienteId: p.clienteId, barrio: "", zona: "", neto: importeVigente(p.items, Number(p.ivaPct), "ENTREGADO", p.webTotal), uni: totalUnidades(s) + foc, tomate: s.tomate, cebolla: s.cebolla, pizzas: s.pizzas, foc };
+    return { f: p.fechaEntrega ? dia(p.fechaEntrega) : fechaAR(p.creadoEn), web: p.origen === "WEB", clienteId: p.clienteId, barrio: "", zona: "", neto: importeVigente(p.items, Number(p.ivaPct), p.estado === "ENTREGADO" ? "ENTREGADO" : "PENDIENTE", p.webTotal), uni: totalUnidades(s) + foc, tomate: s.tomate, cebolla: s.cebolla, pizzas: s.pizzas, foc };
   });
   const porRango = rangos.map((r) => filas.filter((x) => x.f >= r.ini && x.f <= r.corte));
   const ts: Totales[] = porRango.map((f) => totales(f));
@@ -120,7 +121,7 @@ export async function reporteClientes(modo: Modo, ref: string) {
     if (!c || !c.activo || pendientes.has(id)) continue;
     const pidio = hist.filter((m) => m.has(id));
     const ult = ultima.get(id) ?? "";
-    const sin = ult ? dias(ult, hoyStr) : 0;
+    const sin = ult ? Math.max(0, dias(ult, hoyStr)) : 0;
     const ritmo = ritmoDe(id);
     const tel = c.puntos.map((p) => p.telefono).find((t) => t && t.replace(/\D/g, "").length >= 8) ?? null;
     dejaron.push({ id, nombre: c.nombre, vendedor: vend(id), telefono: tel, ultima: ult, sinEntrega: sin, ritmo, habitual: prom(pidio.map((m) => m.get(id)!.neto)), veces: pidio.length, fueraDeRitmo: ritmo !== null ? sin > ritmo * 1.5 : sin > (modo === "semana" ? 14 : 30) });
