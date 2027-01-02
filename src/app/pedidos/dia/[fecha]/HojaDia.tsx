@@ -464,7 +464,7 @@ function FilaTarjeta({ f, n, bloqueada, armando, fija, acc, salidas }: { f: Fila
       <header className="flex items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-800 text-sm font-semibold text-white">{n}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-lg font-bold leading-snug"><NombreCliente clienteId={f.clienteId} nombre={f.cliente} /></h3>
+          <h3 className="[overflow-wrap:anywhere] text-lg font-bold leading-snug"><NombreCliente clienteId={f.clienteId} nombre={f.cliente} /></h3>
           <EstadoPagoWeb webOrden={f.webOrden} pagado={f.pagoMp} medio={f.pagoTexto} ingreso={f.ingreso} />
           <p className="text-sm text-stone-600"><Barrio v={f.barrio} /></p>
         </div>
@@ -941,7 +941,7 @@ export function HojaDia({ estadoDia, hoy, siluetas, titulo, fecha, filasIniciale
       {costoPorUnidadDia !== null && (
         <div className="flex justify-center py-1">
           <div className={`w-full max-w-3xl overflow-hidden rounded-md border bg-white ${diaSePasa && !aprobado ? "border-rojo-700" : "border-stone-300"}`} title="Costo de todas las camionetas del día ÷ las unidades que llevan entre todas">
-            <div className="grid grid-cols-3 divide-x divide-stone-200 text-center">
+            <div className="grid divide-y divide-stone-200 text-center sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="flex min-h-[92px] flex-col items-center justify-center gap-1.5 px-4 py-3">
                 <p className={TITULO_PIE}>Costo logístico del día</p>
                 <p className="text-2xl font-bold leading-none tabular-nums text-stone-900">{formatoPesos(costoDia)}</p>

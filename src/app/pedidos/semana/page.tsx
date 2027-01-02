@@ -78,7 +78,74 @@ export default async function Semana({ searchParams }: { searchParams: Promise<{
           {inicio !== esta && <Link href="/pedidos/semana" className="rounded-md border border-stone-400 bg-white px-3 py-2 shadow-sm hover:border-verde-700">Esta semana</Link>}
         </nav>
 
-        <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm">
+        {/* CELULAR: una tarjeta por día, con lo importante grande y el resto en una grilla chica. */}
+        <div className="space-y-3 lg:hidden">
+          {fechas.map((f) => {
+            const delDia = pedidos.filter((p) => p.fechaEntrega && deFecha(p.fechaEntrega) === f);
+            const vehiculos = salidas.filter((x) => deFecha(x.fecha) === f).length;
+            const paquetes = delDia.reduce((s, p) => s + bultosDe(p.items), 0);
+            const unidades = delDia.reduce((s, p) => s + totalUnidades(unidadesPorSabor(p.items)), 0);
+            const monto = delDia.reduce((s, p) => s + importeVigente(p.items, Number(p.ivaPct), p.estado === "ENTREGADO" ? "ENTREGADO" : "PENDIENTE", p.webTotal), 0);
+            const entregados = delDia.filter((p) => p.estado === "ENTREGADO").length;
+            const cd = costoDe([f]);
+            const esHoy = f === hoy();
+            return (
+              <div key={f} className={`overflow-hidden rounded-xl border border-stone-300 ${esHoy ? "bg-crema-50 shadow-[inset_4px_0_0_0_#026433]" : "bg-white"}`}>
+                <Link href={`/pedidos/dia/${f}`} className="flex items-center justify-between gap-2 px-4 py-3 active:bg-crema-100">
+                  <span className="text-lg font-bold">{nombreDia(f)} <span className="font-medium text-stone-600">{diaMes(f)}</span>{esHoy && <span className="ml-1.5 rounded bg-verde-700 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase text-white">hoy</span>}{cerradosSet.has(f) && <span className="ml-1.5 rounded bg-stone-800 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase text-white">Cerrado</span>}</span>
+                  <span className="shrink-0 rounded-md bg-verde-700 px-3 py-1.5 text-sm font-semibold text-white">Abrir ›</span>
+                </Link>
+                <div className="grid grid-cols-3 border-t border-stone-200 text-center">
+                  {[["Pedidos", String(delDia.length)], ["Paquetes", num(paquetes)], ["Unidades", String(unidades)]].map(([t, v]) => (
+                    <div key={t} className="py-2.5"><div className="text-xl font-bold tabular-nums">{v}</div><div className="text-[11px] uppercase tracking-wide text-stone-500">{t}</div></div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-stone-200 px-4 py-3 text-sm">
+                  <div className="flex justify-between"><span className="text-stone-500">Facturación</span><b className="tabular-nums">{delDia.length === 0 ? "—" : formatoPesos(monto)}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-500">Entregas</span><b className="tabular-nums">{delDia.length === 0 ? "—" : `${entregados} de ${delDia.length}`}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-500">Vehículos</span><b className="tabular-nums">{vehiculos}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-500">Costo total</span><b className="tabular-nums">{cd.completo ? formatoPesos(cd.costo) : "—"}</b></div>
+                  <div className="col-span-2 flex justify-between"><span className="text-stone-500">Costo por unidad</span><b className={`tabular-nums ${cd.porUnidad === null ? "text-stone-400" : cd.porUnidad > tope ? "text-rojo-700" : "text-verde-700"}`}>{cd.porUnidad === null ? "—" : `${formatoPesos(cd.porUnidad)} / un.`}</b></div>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-stone-200 bg-stone-50 px-4 py-2.5 text-sm">
+                  <span className="text-stone-600">Producción para este día<span className="block text-[11px] text-stone-400">se hace el día anterior</span></span>
+                  <ProduccionCelda fecha={f} valor={estimadaDe.get(f) ?? null} />
+                </div>
+              </div>
+            );
+          })}
+          <Link href="/pedidos" className="block rounded-xl border border-dashed border-[#d9a406] bg-[#fdf8e3] px-4 py-3 active:bg-[#fbf1c6]">
+            <div className="flex items-center justify-between"><span className="text-base font-bold">Sin día <span className="font-medium text-[#8a6a05]">· en Pedidos</span></span><span className="text-sm font-semibold text-verde-800">Abrir ›</span></div>
+            <div className="mt-1.5 text-sm text-stone-700"><b>{esperando.pedidos}</b> pedidos · <b>{num(esperando.paquetes)}</b> paq. · <b>{esperando.unidades}</b> unid.{esperando.pedidos > 0 && <> · <b>{formatoPesos(esperando.monto)}</b></>}</div>
+          </Link>
+          <div className="rounded-xl border-2 border-stone-400 bg-crema-100 px-4 py-3">
+            <div className="text-base font-bold uppercase tracking-wide">Total semana</div>
+            {verTotales ? (
+              <>
+                <div className="mt-2 grid grid-cols-3 text-center">
+                  {[["Pedidos", String(total.pedidos)], ["Paquetes", num(total.paquetes)], ["Unidades", String(total.unidades)]].map(([t, v]) => (
+                    <div key={t}><div className="text-xl font-bold tabular-nums">{v}</div><div className="text-[11px] uppercase tracking-wide text-stone-500">{t}</div></div>
+                  ))}
+                </div>
+                <div className="mt-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-stone-600">Facturación</span><b className="tabular-nums">{total.pedidos === 0 ? "—" : formatoPesos(total.monto)}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-600">Entregas</span><b className="tabular-nums">{total.pedidos === 0 ? "—" : `${total.entregados} de ${total.pedidos}`}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-600">Vehículos</span><b className="tabular-nums">{total.vehiculos}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-600">Costo total</span><b className="tabular-nums">{costoSemana.completo ? formatoPesos(costoSemana.costo) : "—"}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-600">Costo por unidad</span><b className={`tabular-nums ${costoSemana.porUnidad === null ? "text-stone-400" : costoSemana.porUnidad > tope ? "text-rojo-700" : "text-verde-700"}`}>{costoSemana.porUnidad === null ? "—" : `${formatoPesos(costoSemana.porUnidad)} / un.`}</b></div>
+                  <div className="flex justify-between border-t border-stone-300 pt-1.5"><span className="text-stone-600">Producción estimada</span><b className="tabular-nums">{estimadaSemana ?? "—"}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-600">Vendido (unidades)</span><b className="tabular-nums">{total.unidades}</b></div>
+                  <div className="flex justify-between"><span className="text-stone-600">Diferencia</span><b className={`tabular-nums ${estimadaSemana === null ? "text-stone-400" : diferencia < 0 ? "text-rojo-700" : "text-verde-700"}`}>{estimadaSemana === null ? "—" : `${diferencia > 0 ? "+" : ""}${diferencia}`}</b></div>
+                </div>
+                <div className="mt-2 text-right"><OcultarTotales /></div>
+              </>
+            ) : (
+              <div className="mt-2"><DesbloquearTotales /></div>
+            )}
+          </div>
+        </div>
+
+        <div className="hidden overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm lg:block">
           <div className={`hidden gap-x-4 px-5 py-3 text-center lg:grid ${cabeceraTabla} ${COLUMNAS}`}>
             <span>Día</span><span>Pedidos</span><span>Paquetes</span><span>Unidades</span><span title="Lo que se produce para entregar ese día (se hace el día anterior)" className="leading-tight">Producción para este día<span className="block text-[9px] font-normal normal-case tracking-normal text-stone-400">se hace el día anterior</span></span><span>Facturación</span><span>Costo logístico</span><span>Costo total</span><span>Entregas</span><span>Vehículos</span><span />
           </div>

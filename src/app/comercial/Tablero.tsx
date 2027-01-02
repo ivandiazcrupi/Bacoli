@@ -54,7 +54,7 @@ function Tarjeta({ titulo, valor, tono, activa, ayuda, onClick, onQuitar }: { ti
   return (
     <div className="relative">
       <button type="button" onClick={onClick} title={ayuda} aria-pressed={activa}
-        className={`flex h-[92px] w-full flex-col items-center justify-between rounded-lg border px-6 pb-2 pt-2 text-center transition ${activa ? "border-stone-800 bg-stone-800" : "border-stone-300 bg-white hover:border-stone-500"}`}>
+        className={`flex h-[78px] w-full flex-col items-center justify-between rounded-lg border px-2 pb-1.5 pt-1.5 text-center transition sm:h-[92px] sm:px-6 sm:pb-2 sm:pt-2 ${activa ? "border-stone-800 bg-stone-800" : "border-stone-300 bg-white hover:border-stone-500"}`}>
         <span className={`flex h-8 w-full items-center justify-center whitespace-normal text-[11px] font-semibold uppercase leading-tight tracking-wide ${activa ? "text-stone-300" : "text-stone-500"}`}>{titulo}</span>
         <span className={`flex flex-1 items-center text-3xl font-bold tabular-nums leading-none ${activa ? "text-white" : COLOR_NUM[tono]}`}>{valor}</span>
       </button>
@@ -179,8 +179,39 @@ export function Tablero({ clientes, sucursales }: { clientes: FilaCliente[]; suc
         </p>
       </div>
 
+      {/* CELULAR: una tarjeta por cliente/sucursal, con lo importante a la vista */}
+      <div className="space-y-2 lg:hidden">
+        {lista.length === 0 && <p className="rounded-lg border border-stone-300 bg-white p-6 text-center text-sm text-stone-500">No hay clientes con ese filtro.</p>}
+        {lista.slice(0, 150).map((f) => (
+          <div key={f.id} className="rounded-lg border border-stone-300 bg-white p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Link href={`/clientes/${f.clienteId}/pedidos${vista === "sucursales" ? `?punto=${f.id}` : ""}`} className="block font-semibold max-lg:!whitespace-normal [overflow-wrap:anywhere]">{f.nombre}</Link>
+                {f.barrios && <span className="block text-xs text-stone-500">{f.barrios}</span>}
+              </div>
+              <div className="shrink-0 text-right">
+                {f.enCurso !== null ? <span className={`text-[12.5px] font-medium ${f.cursoPasado ? "text-[#8a6a05]" : "text-stone-500"}`}>{f.enCurso}</span>
+                  : f.sinEntrega === null ? <span className="rounded-full bg-crema-100 px-2.5 py-0.5 text-[12px] font-semibold text-stone-500">Sin entregas</span>
+                  : <span className={`inline-block min-w-[44px] rounded-full px-2.5 py-0.5 text-center text-[15px] font-bold tabular-nums ${f.sinEntrega >= 30 ? "bg-rojo-50 text-rojo-700" : f.sinEntrega > 15 ? "bg-[#fdeedd] text-[#b4530a]" : f.sinEntrega > 7 ? "bg-[#fdf8e3] text-[#8a6a05]" : "bg-verde-50 text-verde-800"}`}>{f.sinEntrega === 0 ? "Hoy" : f.sinEntrega}</span>}
+                <div className="text-[10.5px] uppercase tracking-wide text-stone-400">{f.enCurso !== null ? "en curso" : f.sinEntrega === null || f.sinEntrega === 0 ? "" : "días sin entrega"}</div>
+              </div>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[12.5px]">
+              <div><div className="text-[10.5px] uppercase text-stone-400">Última entrega</div><div className="tabular-nums">{fechaCorta(f.entrega)}</div></div>
+              <div><div className="text-[10.5px] uppercase text-stone-400">Qué pidió</div><div className="leading-tight">{f.paq === null || (!f.paq && !f.pizzas) ? "—" : <>{!!f.paq && <span className="block"><b>{num(f.paq)}</b> paq.</span>}{!!f.pizzas && <span className="block"><b>{num(f.pizzas)}</b> pizzas</span>}</>}</div></div>
+              <div><div className="text-[10.5px] uppercase text-stone-400">Monto</div><div className="tabular-nums">{f.montoUltimo === null ? "—" : formatoPesos(f.montoUltimo)}</div></div>
+            </div>
+            <div className="mt-2.5">
+              {f.wa ? <a href={f.wa} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center rounded-md border border-verde-700 bg-white text-[14px] font-semibold text-verde-800">WhatsApp{f.telefono ? ` · ${f.telefono}` : ""}</a>
+                : <div className="py-1 text-center text-[12px] text-stone-400">{f.telefono ? "Teléfono no válido" : "Sin teléfono"}</div>}
+            </div>
+          </div>
+        ))}
+        {lista.length > 150 && <p className="text-center text-xs text-stone-500">Se muestran los primeros 150 de {lista.length}: usá el buscador para encontrar otros.</p>}
+      </div>
+
       {/* Tabla de clientes */}
-      <div className="overflow-x-auto rounded-lg border border-stone-300 bg-white">
+      <div className="hidden overflow-x-auto rounded-lg border border-stone-300 bg-white lg:block">
         <div className="min-w-[1170px]">
           <div className="border-b border-stone-300 bg-crema-100">
           <div className={`grid items-center gap-x-3 px-4 pt-2.5 text-center text-[11px] font-semibold uppercase tracking-wide text-stone-500 ${GRILLA}`}>
